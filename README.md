@@ -1,3 +1,36 @@
+## pgAdmin
+
+`docker compose up -d` ile başlatın. Arayüz: http://localhost:5050
+
+Yerel giriş bilgileri `.env` dosyasındaki `PGADMIN_DEFAULT_EMAIL` ve `PGADMIN_DEFAULT_PASSWORD` alanlarıdır. Örnek değerler: `admin@uretim360.com` / `pgadmin_dev_123`.
+
+İlk girişte **Add New Server** seçin. General / Name: `Üretim360`. Connection: Host `db`, Port `5432`, Maintenance database ve Username `.env` içindeki PostgreSQL değerleri (varsayılan `uretim360`), Password `POSTGRES_PASSWORD` (varsayılan `uretim360_dev`).
+
+pgAdmin container'ı veritabanına Docker ağı içinden `db:5432` ile bağlanır; bilgisayardan doğrudan bağlantı adresi `localhost:5400` olarak kalır. pgAdmin ayarları `pgadmin_data` volume'unda saklanır. Giriş bilgilerini değiştirmek mevcut pgAdmin hesabının şifresini otomatik değiştirmez.
+
+# Docker ile çalıştırma
+
+```sh
+docker compose up --build -d
+```
+
+API: http://localhost:3000
+
+```sh
+docker compose logs -f api   # Uygulama logları
+docker compose down          # Container’ı durdur ve kaldır
+```
+
+`Dockerfile` paketleri kurar, TypeScript kodunu derler ve derlenmiş uygulamayı çalıştırır. Son imaja geliştirme paketleri ve kaynak kod kopyalanmaz. `compose.yaml` API'yi başlatır ve bilgisayarın 3000 portunu container'ın 3000 portuna bağlar. `.dockerignore` yerel paketleri, Git dosyalarını ve ortam dosyalarını build'e göndermez.
+
+Bu kurulumda kod değişikliklerinin yansıması için `docker compose up --build -d` komutunu yeniden çalıştırın. PostgreSQL 17, `db` servisi olarak eklenmiştir. API container’ı veritabanını `db:5432` üzerinden, bilgisayarınızdaki veritabanı araçları `localhost:5400` üzerinden bulur. Varsayılan yerel geliştirme bilgileri: veritabanı ve kullanıcı `uretim360`, şifre `uretim360_dev`. Bunlar `.env` dosyasından değiştirilebilir. `.env.example` paylaşılabilen örnektir; `.env` Git’e ve Docker imajına dahil edilmez. Compose proje kökündeki `.env` dosyasını okur ve API’ye `POSTGRES_*` ayarlarını aktarır; TypeORM bağlantısı henüz uygulama koduna eklenmemiştir.
+
+Veriler `postgres_data` adlı Docker volume’unda saklanır; `docker compose down` ile silinmez. `docker compose down -v` verileri de siler. Kullanıcı/şifre ortam değişkenleri yalnızca ilk veritabanı oluşturulurken uygulanır.
+
+Docker komutu bulunamazsa Docker Desktop'ın terminal/CLI kurulumunu etkinleştirin. macOS'ta doğrudan `/Applications/Docker.app/Contents/Resources/bin/docker` yolu da kullanılabilir.
+
+---
+
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>
@@ -116,3 +149,7 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+## İlk systemadmin hesabı
+
+Önce migration'ları uygulayın. `.env` içindeki `SEED_ADMIN_NAME`, `SEED_ADMIN_EMAIL` ve `SEED_ADMIN_PASSWORD` alanlarını doldurup `npm run seed:systemadmin` çalıştırın. Şifre 12–128 karakter olmalıdır. Seed şifreyi scrypt ile hash'ler, şirketi boş bir systemadmin oluşturur. Systemadmin zaten varsa değiştirmez, başka kullanıcıyı yöneticiye dönüştürmez. Kurulum sonrasında seed şifresini `.env` dosyasından kaldırabilirsiniz.
