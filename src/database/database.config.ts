@@ -1,0 +1,36 @@
+import { join } from 'node:path';
+import type { DataSourceOptions } from 'typeorm';
+import { Company } from '../modules/companies/entities/company.entity';
+import { User } from '../modules/users/entities/user.entity';
+
+type ReadSetting = (name: string) => string | undefined;
+
+export function databaseConfig(
+  read: ReadSetting,
+): Extract<DataSourceOptions, { type: 'postgres' }> {
+  const required = (name: string): string => {
+    const value = read(name);
+    if (!value) {
+      throw new Error(`${name} ortam değişkeni eksik. .env dosyasını kontrol edin.`);
+    }
+    return value;
+  };
+
+  const port = Number(required('POSTGRES_PORT'));
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('POSTGRES_PORT 1–65535 arasında bir sayı olmalı.');
+  }
+
+  return {
+    type: 'postgres',
+    host: required('POSTGRES_HOST'),
+    port,
+    username: required('POSTGRES_USER'),
+    password: required('POSTGRES_PASSWORD'),
+    database: required('POSTGRES_DB'),
+    entities: [User, Company],
+    migrations: [join(__dirname, 'migrations', '*.js')],
+    synchronize: false,
+    migrationsRun: false,
+  };
+}

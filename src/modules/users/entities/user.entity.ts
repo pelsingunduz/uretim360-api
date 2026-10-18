@@ -3,9 +3,13 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Company } from '../../companies/entities/company.entity';
 import { UserRole } from '../enums/user-role.enum';
 
 @Entity('users')
@@ -29,8 +33,13 @@ export class User {
   @Column({ type: 'enum', enum: UserRole, enumName: 'user_role' })
   role: UserRole;
 
+  @Index('IDX_users_company_id')
   @Column({ name: 'company_id', type: 'integer', nullable: true })
   companyId: number | null;
+
+  @ManyToOne(() => Company, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'company_id' })
+  company: Company | null;
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
