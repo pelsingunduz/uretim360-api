@@ -1,8 +1,7 @@
-import { randomBytes, scrypt } from 'node:crypto';
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
-export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16).toString('hex');
-  const hash = await new Promise<Buffer>((resolve, reject) => {
+function deriveKey(password: string, salt: string): Promise<Buffer> {
+  return new Promise<Buffer>((resolve, reject) => {
     scrypt(
       password,
       salt,
@@ -11,6 +10,30 @@ export async function hashPassword(password: string): Promise<string> {
       (error, key) => (error ? reject(error) : resolve(key)),
     );
   });
+}
 
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString('hex');
+  const hash = await deriveKey(password, salt);
   return `scrypt:${salt}:${hash.toString('hex')}`;
+}
+
+export async function verifyPassword(
+  password: string,
+  storedHash: string,
+): Promise<boolean> {
+  const parts = storedHash.split(':');
+  const [algorithm, salt, hash] = parts;
+  if (
+    parts.length !== 3 ||
+    algorithm !== 'scrypt' ||
+    !/^[a-f0-9]{32}$/.test(salt) ||
+    !/^[a-f0-9]{128}$/.test(hash)
+  ) {
+    return false;
+  }
+
+  const actual = await deriveKey(password, salt);
+  const expected = Buffer.from(hash, 'hex');
+  return timingSafeEqual(actual, expected);
 }

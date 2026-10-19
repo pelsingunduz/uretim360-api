@@ -153,3 +153,22 @@ Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
 ## İlk systemadmin hesabı
 
 Önce migration'ları uygulayın. `.env` içindeki `SEED_ADMIN_NAME`, `SEED_ADMIN_EMAIL` ve `SEED_ADMIN_PASSWORD` alanlarını doldurup `npm run seed:systemadmin` çalıştırın. Şifre 12–128 karakter olmalıdır. Seed şifreyi scrypt ile hash'ler, şirketi boş bir systemadmin oluşturur. Systemadmin zaten varsa değiştirmez, başka kullanıcıyı yöneticiye dönüştürmez. Kurulum sonrasında seed şifresini `.env` dosyasından kaldırabilirsiniz.
+
+## Rol, şirket ve giriş sınırı
+
+`AuthGuard` her korumalı istekte oturumu, kullanıcının güncel rolünü ve kullanıcı/şirket aktifliğini veritabanından kontrol eder. `@Roles(...)` izin verilen rolleri, `@CompanyScoped()` şirket hesabı gereksinimini belirtir. `@CurrentCompanyId()` şirket ID'sini doğrulanmış oturumdan alır. Systemadmin şirket endpoint'lerine otomatik erişmez; sistem yönetimi endpoint'leri ayrı geliştirilecektir.
+
+- `GET /company/me`: companyadmin ve employer kendi şirketini görür.
+- `GET /company/users/:userId`: sadece companyadmin kendi şirketindeki kullanıcıyı görür. Başka şirkete ait veya olmayan kullanıcı için aynı 404 yanıtı verilir.
+
+Şirket ID'sini sorgu parametresi veya istek gövdesinden almayın. Yeni tenant verisi sorgularında servis/repository seviyesinde de şirket filtresi uygulayın. Bu yaklaşım uygulama seviyesinde izolasyondur; PostgreSQL RLS kurulmamıştır.
+
+`POST /auth/login`, IP başına 15 dakikada en fazla 20 istek kabul eder; doğru/yanlış bilgiler ve biçim hataları bu sınıra dahildir. 21. istek 429 ve `Retry-After` döndürür. Sayaç PostgreSQL'deki `login_limits` tablosunda tutulur ve API yeniden başlasa da korunur. Ham IP yerine SHA-256 özeti saklanır. Süresi dolan sayaç bir sonraki istekte yenilenir; kullanılmayan süresi dolmuş satırların temizliği dağıtım bakımına eklenmelidir. Express'in `trust proxy` ayarı açılmamıştır; ters proxy eklenirse yalnızca güvenilen proxy adresleriyle yapılandırılmalıdır.
+
+Pasif kullanıcı ve şirketin hem yeni girişi hem mevcut token'ı engellenir. Sistem yöneticisinin hesabı ayrıca pasifleştirilebilir; şirketlerin pasifliğinden etkilenmez.
+
+İzolasyon kontrolleri için `test/auth-security.e2e-spec.ts` ayrı, geçici bir PostgreSQL şeması oluşturur; test şemasını sonunda kaldırır. Testteki otomatik şema kurulumu yalnızca bu geçici şemaya aittir; uygulamada `synchronize: false` korunur. Yerel doğrulama komutu:
+
+```sh
+RUN_DB_TESTS=1 node --env-file=.env --experimental-vm-modules node_modules/jest/bin/jest.js --config test/jest-e2e.json --runInBand
+```

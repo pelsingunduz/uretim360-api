@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import { Company } from '../modules/companies/entities/company.entity';
+import { LoginLimit } from '../modules/auth/entities/login-limit.entity';
+import { Session } from '../modules/auth/entities/session.entity';
 import { User } from '../modules/users/entities/user.entity';
 
 type ReadSetting = (name: string) => string | undefined;
@@ -11,7 +13,9 @@ export function databaseConfig(
   const required = (name: string): string => {
     const value = read(name);
     if (!value) {
-      throw new Error(`${name} ortam değişkeni eksik. .env dosyasını kontrol edin.`);
+      throw new Error(
+        `${name} ortam değişkeni eksik. .env dosyasını kontrol edin.`,
+      );
     }
     return value;
   };
@@ -28,7 +32,7 @@ export function databaseConfig(
     username: required('POSTGRES_USER'),
     password: required('POSTGRES_PASSWORD'),
     database: required('POSTGRES_DB'),
-    entities: [User, Company],
+    entities: [User, Company, Session, LoginLimit],
     migrations: [join(__dirname, 'migrations', '*.js')],
     synchronize: false,
     migrationsRun: false,
