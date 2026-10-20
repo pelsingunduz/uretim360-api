@@ -25,7 +25,9 @@ export class ListQueryDto {
   @Max(100)
   limit = 20;
 
-  @ApiPropertyOptional({ description: 'Ad veya e-posta araması' })
+  @ApiPropertyOptional({
+    description: 'Modüle göre ad, e-posta, kod veya kategori araması',
+  })
   @ValidateIf((_object, value) => value !== undefined)
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,

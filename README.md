@@ -176,3 +176,7 @@ RUN_DB_TESTS=1 node --env-file=.env --experimental-vm-modules node_modules/jest/
 ## Şirket ve hesap yönetimi
 
 Endpoint listesi, yetkiler ve şifre kurtarma denemesi için [şirket ve hesap yönetimi rehberine](docs/company-account-management.md) bakın. Yerel e-posta kutusu: http://localhost:8025
+
+## Üretim tanımları
+
+Bant, işçi, operasyon, saat aralığı ve ürün endpoint’leri için [üretim tanımları rehberine](docs/production-definitions.md) bakın. Companyadmin yönetir; employer yalnızca kendi şirketindeki aktif tanımları görür.

@@ -1,3 +1,8 @@
+import { Product } from '../modules/products/entities/product.entity';
+import { TimeSlot } from '../modules/time-slots/entities/time-slot.entity';
+import { Operation } from '../modules/operations/entities/operation.entity';
+import { Worker } from '../modules/workers/entities/worker.entity';
+import { ProductionLine } from '../modules/production-lines/entities/production-line.entity';
 import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import { Company } from '../modules/companies/entities/company.entity';
@@ -33,7 +38,18 @@ export function databaseConfig(
     username: required('POSTGRES_USER'),
     password: required('POSTGRES_PASSWORD'),
     database: required('POSTGRES_DB'),
-    entities: [User, Company, Session, LoginLimit, PasswordReset],
+    entities: [
+      User,
+      Company,
+      Session,
+      LoginLimit,
+      PasswordReset,
+      ProductionLine,
+      Worker,
+      Operation,
+      TimeSlot,
+      Product,
+    ],
     migrations: [join(__dirname, 'migrations', '*.js')],
     synchronize: false,
     migrationsRun: false,

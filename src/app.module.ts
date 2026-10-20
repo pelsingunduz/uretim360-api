@@ -1,3 +1,8 @@
+import { ProductsModule } from './modules/products/products.module';
+import { TimeSlotsModule } from './modules/time-slots/time-slots.module';
+import { OperationsModule } from './modules/operations/operations.module';
+import { WorkersModule } from './modules/workers/workers.module';
+import { ProductionLinesModule } from './modules/production-lines/production-lines.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './database/database.module';
@@ -10,6 +15,11 @@ import { AuthModule } from './modules/auth/auth.module';
     DatabaseModule,
     AuthModule,
     CompaniesModule,
+    ProductsModule,
+    TimeSlotsModule,
+    OperationsModule,
+    WorkersModule,
+    ProductionLinesModule,
   ],
 })
 export class AppModule {}
