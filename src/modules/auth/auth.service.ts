@@ -1,7 +1,8 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'node:crypto';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { Company } from '../companies/entities/company.entity';
 import { hashPassword, verifyPassword } from '../../common/security/password';
 import { User } from '../users/entities/user.entity';
 import { UserRole } from '../users/enums/user-role.enum';
@@ -16,6 +17,7 @@ export class AuthService {
   private readonly dummyHash = hashPassword(randomBytes(32).toString('hex'));
 
   constructor(
+    private readonly db: DataSource,
     @InjectRepository(User)
     private readonly users: Repository<User>,
     @InjectRepository(Session)
@@ -48,13 +50,32 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + expiresIn * 1000);
     const accessToken = randomBytes(32).toString('hex');
 
-    await this.sessions.save(
-      this.sessions.create({
-        userId: user.id,
+    await this.db.transaction(async (manager) => {
+      // Şifre/aktiflik bu sırada değişmişse eski bilgilerle oturum açma.
+      const current = await manager
+        .getRepository(User)
+        .createQueryBuilder('user')
+        .addSelect('user.passwordHash')
+        .where('user.id = :id', { id: user.id })
+        .setLock('pessimistic_write')
+        .getOne();
+      if (
+        !current?.isActive ||
+        current.passwordHash !== user.passwordHash ||
+        (current.role !== UserRole.SYSTEM_ADMIN &&
+          (!current.companyId ||
+            !(await manager
+              .getRepository(Company)
+              .existsBy({ id: current.companyId, isActive: true }))))
+      ) {
+        throw new UnauthorizedException('E-posta veya şifre hatalı.');
+      }
+      await manager.getRepository(Session).save({
+        userId: current.id,
         tokenHash: hashToken(accessToken),
         expiresAt,
-      }),
-    );
+      });
+    });
 
     return {
       accessToken,

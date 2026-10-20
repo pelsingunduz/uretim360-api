@@ -1,5 +1,8 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
+import { MailService } from '../src/modules/mail/mail.service';
+import { PasswordReset } from '../src/modules/auth/entities/password-reset.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { randomUUID } from 'node:crypto';
@@ -18,6 +21,10 @@ import { hashToken } from '../src/common/security/token';
 // Ayrı test şeması kullanılır; uygulamanın mevcut şirket ve hesaplarına dokunulmaz.
 const integration = process.env.RUN_DB_TESTS === '1' ? describe : describe.skip;
 integration('Auth security with PostgreSQL', () => {
+  const sentMail: Array<{ email: string; token: string }> = [];
+  const sendPasswordReset = jest.fn(async (email: string, token: string) => {
+    sentMail.push({ email, token });
+  });
   let app: INestApplication;
   let db: DataSource;
   let control: DataSource;
@@ -56,7 +63,10 @@ integration('Auth security with PostgreSQL', () => {
         AuthModule,
         CompaniesModule,
       ],
-    }).compile();
+    })
+      .overrideProvider(MailService)
+      .useValue({ sendPasswordReset })
+      .compile();
     db = module.get(DataSource);
     app = module.createNestApplication();
     app.useGlobalPipes(
@@ -99,6 +109,10 @@ integration('Auth security with PostgreSQL', () => {
     systemToken = (await login('system@test.example').expect(200)).body
       .accessToken;
   }, 30000);
+
+  beforeEach(async () => {
+    await db.getRepository(LoginLimit).clear();
+  });
 
   afterAll(async () => {
     await app?.close();
@@ -199,6 +213,414 @@ integration('Auth security with PostgreSQL', () => {
     await me(token).expect(401);
     await me(workerToken).expect(200);
   });
+  it('systemadmin creates, lists, reads, updates companies and creates companyadmin', async () => {
+    const system = () => ({ Authorization: auth(systemToken) });
+    await request(app.getHttpServer())
+      .post('/system/companies')
+      .set(system())
+      .send({ name: '   ' })
+      .expect(400);
+    const created = await request(app.getHttpServer())
+      .post('/system/companies')
+      .set(system())
+      .send({ name: '  Managed Company  ' })
+      .expect(201);
+    const id = created.body.id;
+    expect(created.body.name).toBe('Managed Company');
+    await request(app.getHttpServer())
+      .get(`/system/companies/${id}`)
+      .set(system())
+      .expect(200);
+    const list = await request(app.getHttpServer())
+      .get('/system/companies')
+      .query({ search: 'Managed', limit: 1 })
+      .set(system())
+      .expect(200);
+    expect(list.body.items[0].id).toBe(id);
+    expect(list.body.total).toBe(1);
+    await request(app.getHttpServer())
+      .get('/system/companies')
+      .query({ limit: 0 })
+      .set(system())
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch(`/system/companies/${id}`)
+      .set(system())
+      .send({ name: 'Updated Company' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/system/companies')
+      .set('Authorization', auth(adminToken))
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/system/companies/999999999999999')
+      .set(system())
+      .expect(400);
+    const dto = {
+      name: 'Company Admin',
+      email: 'managed-admin@test.example',
+      password,
+    };
+    const adminCreated = await request(app.getHttpServer())
+      .post(`/system/companies/${id}/admins`)
+      .set(system())
+      .send(dto)
+      .expect(201);
+    expect(adminCreated.body.role).toBe('companyadmin');
+    expect(adminCreated.body.companyId).toBe(id);
+    expect(adminCreated.body.passwordHash).toBeUndefined();
+    await request(app.getHttpServer())
+      .post(`/system/companies/${id}/admins`)
+      .set(system())
+      .send(dto)
+      .expect(409);
+  });
+
+  it('companyadmin manages own employers without role escalation or cross-tenant edits', async () => {
+    const endpoint = '/company/users';
+    const headers = { Authorization: auth(adminToken) };
+    const dto = {
+      name: 'Managed Worker',
+      email: 'managed-worker@test.example',
+      password,
+    };
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set(headers)
+      .send({ ...dto, role: 'companyadmin' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post(endpoint)
+      .set(headers)
+      .send({ ...dto, companyId: companyB.id })
+      .expect(400);
+    const created = await request(app.getHttpServer())
+      .post(endpoint)
+      .set(headers)
+      .send(dto)
+      .expect(201);
+    const id = created.body.id;
+    expect(created.body.role).toBe('employer');
+    expect(created.body.companyId).toBe(companyA.id);
+    const token = (await login(dto.email).expect(200)).body.accessToken;
+    const list = await request(app.getHttpServer())
+      .get(endpoint)
+      .set(headers)
+      .query({ search: 'Managed Worker', limit: 1, isActive: true })
+      .expect(200);
+    expect(list.body.items).toHaveLength(1);
+    expect(list.body.items[0].companyId).toBe(companyA.id);
+    await request(app.getHttpServer())
+      .get(endpoint)
+      .set(headers)
+      .query({ isActive: 'garbage' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch(`${endpoint}/${id}`)
+      .set(headers)
+      .send({ name: null })
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch(`${endpoint}/${id}`)
+      .set(headers)
+      .send({ role: 'systemadmin' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch(`${endpoint}/${other.id}`)
+      .set(headers)
+      .send({ name: 'Hacked' })
+      .expect(404);
+    await request(app.getHttpServer())
+      .patch(`${endpoint}/${admin.id}`)
+      .set(headers)
+      .send({ name: 'Edited admin' })
+      .expect(404);
+    await request(app.getHttpServer())
+      .patch(`${endpoint}/${id}`)
+      .set(headers)
+      .send({ name: 'Renamed', email: 'renamed@test.example' })
+      .expect(200);
+    await me(token).expect(401);
+    const nextToken = (await login('renamed@test.example').expect(200)).body
+      .accessToken;
+    await request(app.getHttpServer())
+      .patch(`${endpoint}/${id}/status`)
+      .set(headers)
+      .send({ isActive: false })
+      .expect(200);
+    await me(nextToken).expect(401);
+    await login('renamed@test.example').expect(401);
+    await request(app.getHttpServer())
+      .patch(`${endpoint}/${id}/status`)
+      .set(headers)
+      .send({ isActive: true })
+      .expect(200);
+    await me(nextToken).expect(401);
+    await login('renamed@test.example').expect(200);
+  });
+
+  it('company status revokes sessions permanently without deleting users', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/system/companies')
+      .set('Authorization', auth(systemToken))
+      .send({ name: 'Status Company' })
+      .expect(201);
+    const id = created.body.id;
+    const dto = {
+      name: 'Status Admin',
+      email: 'status-admin@test.example',
+      password,
+    };
+    await request(app.getHttpServer())
+      .post(`/system/companies/${id}/admins`)
+      .set('Authorization', auth(systemToken))
+      .send(dto)
+      .expect(201);
+    const token = (await login(dto.email).expect(200)).body.accessToken;
+    const endpoint = `/system/companies/${id}/status`;
+    await request(app.getHttpServer())
+      .patch(endpoint)
+      .set('Authorization', auth(systemToken))
+      .send({ isActive: false })
+      .expect(200);
+    await me(token).expect(401);
+    await login(dto.email).expect(401);
+    await request(app.getHttpServer())
+      .post(`/system/companies/${id}/admins`)
+      .set('Authorization', auth(systemToken))
+      .send({ ...dto, email: 'inactive@test.example' })
+      .expect(404);
+    expect(await db.getRepository(User).existsBy({ email: dto.email })).toBe(
+      true,
+    );
+    await request(app.getHttpServer())
+      .patch(endpoint)
+      .set('Authorization', auth(systemToken))
+      .send({ isActive: true })
+      .expect(200);
+    await me(token).expect(401);
+    await login(dto.email).expect(200);
+  });
+
+  it('updates own profile and changes password, revoking all sessions', async () => {
+    const users = db.getRepository(User);
+    const user = await users.save(
+      users.create({
+        email: 'profile@test.example',
+        name: 'Profile User',
+        companyId: companyA.id,
+        role: UserRole.EMPLOYER,
+        passwordHash: await hashPassword(password),
+      }),
+    );
+    const token1 = (await login(user.email).expect(200)).body.accessToken;
+    const token2 = (await login(user.email).expect(200)).body.accessToken;
+    await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', auth(token1))
+      .send({ name: 'New Name' })
+      .expect(200);
+    expect((await me(token1).expect(200)).body.name).toBe('New Name');
+    await request(app.getHttpServer())
+      .patch('/users/me')
+      .set('Authorization', auth(token1))
+      .send({ name: 'Bad', role: 'systemadmin' })
+      .expect(400);
+    const nextPassword = 'Changed-password-123!';
+    await request(app.getHttpServer())
+      .post('/auth/change-password')
+      .set('Authorization', auth(token1))
+      .send({ currentPassword: 'wrong', newPassword: nextPassword })
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/auth/change-password')
+      .set('Authorization', auth(token1))
+      .send({ currentPassword: password, newPassword: password })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post('/auth/change-password')
+      .set('Authorization', auth(token1))
+      .send({ currentPassword: password, newPassword: nextPassword })
+      .expect(204);
+    await me(token1).expect(401);
+    await me(token2).expect(401);
+    await login(user.email).expect(401);
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: user.email, password: nextPassword })
+      .expect(200);
+  });
+
+  it('returns generic forgot responses and sends one-time recovery, without leaking tokens', async () => {
+    sentMail.length = 0;
+    const users = db.getRepository(User);
+    const user = await users.save(
+      users.create({
+        email: 'recovery@test.example',
+        name: 'Recovery User',
+        companyId: companyA.id,
+        role: UserRole.EMPLOYER,
+        passwordHash: await hashPassword(password),
+      }),
+    );
+    const token = (await login(user.email).expect(200)).body.accessToken;
+    const existing = await request(app.getHttpServer())
+      .post('/auth/forgot-password')
+      .send({ email: user.email })
+      .expect(200);
+    const unknown = await request(app.getHttpServer())
+      .post('/auth/forgot-password')
+      .send({ email: 'unknown@test.example' })
+      .expect(200);
+    expect(existing.body).toEqual(unknown.body);
+    expect(existing.body.token).toBeUndefined();
+    expect(sentMail).toHaveLength(1);
+    await request(app.getHttpServer())
+      .post('/auth/forgot-password')
+      .send({ email: user.email })
+      .expect(200);
+    expect(sentMail).toHaveLength(1);
+    const resetToken = sentMail[0].token;
+    const stored = await db.getRepository(PasswordReset).findOneOrFail({
+      where: { userId: user.id },
+      select: { tokenHash: true, id: true },
+    });
+    expect(stored.tokenHash).toBe(hashToken(resetToken));
+    expect(stored.tokenHash).not.toBe(resetToken);
+    const page = await request(app.getHttpServer())
+      .get('/auth/reset-password')
+      .query({ token: resetToken })
+      .expect(200);
+    expect(page.headers['referrer-policy']).toBe('no-referrer');
+    expect(page.headers['cache-control']).toBe('no-store');
+    const newPassword = 'Recovered-password-123!';
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        request(app.getHttpServer())
+          .post('/auth/reset-password')
+          .send({ token: resetToken, newPassword }),
+      ),
+    );
+    expect(responses.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+      204, 400,
+    ]);
+    await me(token).expect(401);
+    await login(user.email).expect(401);
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: user.email, password: newPassword })
+      .expect(200);
+  });
+
+  it('rejects expired recovery codes and codes for inactive accounts', async () => {
+    sentMail.length = 0;
+    const users = db.getRepository(User);
+    const user = await users.save(
+      users.create({
+        email: 'expiry@test.example',
+        name: 'Expiry User',
+        companyId: companyA.id,
+        role: UserRole.EMPLOYER,
+        passwordHash: await hashPassword(password),
+      }),
+    );
+    await request(app.getHttpServer())
+      .post('/auth/forgot-password')
+      .send({ email: user.email })
+      .expect(200);
+    const token = sentMail[0].token;
+    await db
+      .getRepository(PasswordReset)
+      .update({ userId: user.id }, { expiresAt: new Date(Date.now() - 1000) });
+    await request(app.getHttpServer())
+      .post('/auth/reset-password')
+      .send({ token, newPassword: 'Expired-password-123!' })
+      .expect(400);
+    await users.update(user.id, { isActive: false });
+    const previousCount = sentMail.length;
+    await request(app.getHttpServer())
+      .post('/auth/forgot-password')
+      .send({ email: user.email })
+      .expect(200);
+    expect(sentMail).toHaveLength(previousCount);
+  });
+
+  it('can deliver a recovery email to local Mailpit over SMTP', async () => {
+    if (process.env.RUN_SMTP_TESTS !== '1') return;
+    const mail = new MailService(
+      new ConfigService({
+        SMTP_HOST: '127.0.0.1',
+        SMTP_PORT: '1025',
+        SMTP_SECURE: 'false',
+        MAIL_FROM: 'Üretim360 <noreply@uretim360.example>',
+        APP_URL: 'http://localhost:3000',
+      }),
+    );
+    const email = `mailpit-${schema}@test.example`;
+    const users = db.getRepository(User);
+    await users.save(
+      users.create({
+        email,
+        name: 'SMTP Recovery Test',
+        companyId: companyA.id,
+        role: UserRole.EMPLOYER,
+        passwordHash: await hashPassword(password),
+      }),
+    );
+    const oldToken = (await login(email).expect(200)).body.accessToken;
+    sendPasswordReset.mockImplementationOnce(async (recipient, token) => {
+      await mail.sendPasswordReset(recipient, token);
+    });
+    await request(app.getHttpServer())
+      .post('/auth/forgot-password')
+      .send({ email })
+      .expect(200);
+    const response = await fetch('http://127.0.0.1:8025/api/v1/messages');
+    expect(response.status).toBe(200);
+    const data = (await response.json()) as {
+      messages: Array<{
+        ID: string;
+        To: Array<{ Address: string }>;
+        Subject: string;
+      }>;
+    };
+    const delivered = data.messages.find(
+      (message) =>
+        message.Subject === 'Üretim360 şifre yenileme' &&
+        message.To.some((to) => to.Address === email),
+    );
+    expect(delivered).toBeDefined();
+    const messageResponse = await fetch(
+      `http://127.0.0.1:8025/api/v1/message/${delivered!.ID}`,
+    );
+    expect(messageResponse.status).toBe(200);
+    const message = (await messageResponse.json()) as { Text: string };
+    const link = message.Text.match(
+      /http:\/\/localhost:3000\/auth\/reset-password\?token=([a-f0-9]{64})/,
+    );
+    expect(link).not.toBeNull();
+    const token = link![1];
+    await request(app.getHttpServer())
+      .get('/auth/reset-password')
+      .query({ token })
+      .expect(200);
+    const newPassword = 'Mailpit-recovered-password-123!';
+    await request(app.getHttpServer())
+      .post('/auth/reset-password')
+      .send({ token, newPassword })
+      .expect(204);
+    await me(oldToken).expect(401);
+    await login(email).expect(401);
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email, password: newPassword })
+      .expect(200);
+    await request(app.getHttpServer())
+      .post('/auth/reset-password')
+      .send({ token, newPassword })
+      .expect(400);
+  });
+
   it('allows 20 concurrent attempts per IP, blocks the 21st, and resets after expiry', async () => {
     await db.getRepository(LoginLimit).clear();
     const attempts = await Promise.all(

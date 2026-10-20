@@ -23,7 +23,7 @@ docker compose down          # Container’ı durdur ve kaldır
 
 `Dockerfile` paketleri kurar, TypeScript kodunu derler ve derlenmiş uygulamayı çalıştırır. Son imaja geliştirme paketleri ve kaynak kod kopyalanmaz. `compose.yaml` API'yi başlatır ve bilgisayarın 3000 portunu container'ın 3000 portuna bağlar. `.dockerignore` yerel paketleri, Git dosyalarını ve ortam dosyalarını build'e göndermez.
 
-Bu kurulumda kod değişikliklerinin yansıması için `docker compose up --build -d` komutunu yeniden çalıştırın. PostgreSQL 17, `db` servisi olarak eklenmiştir. API container’ı veritabanını `db:5432` üzerinden, bilgisayarınızdaki veritabanı araçları `localhost:5400` üzerinden bulur. Varsayılan yerel geliştirme bilgileri: veritabanı ve kullanıcı `uretim360`, şifre `uretim360_dev`. Bunlar `.env` dosyasından değiştirilebilir. `.env.example` paylaşılabilen örnektir; `.env` Git’e ve Docker imajına dahil edilmez. Compose proje kökündeki `.env` dosyasını okur ve API’ye `POSTGRES_*` ayarlarını aktarır; TypeORM bağlantısı henüz uygulama koduna eklenmemiştir.
+Bu kurulumda kod değişikliklerinin yansıması için `docker compose up --build -d` komutunu yeniden çalıştırın. PostgreSQL 17, `db` servisi olarak eklenmiştir. API container’ı veritabanını `db:5432` üzerinden, bilgisayarınızdaki veritabanı araçları `localhost:5400` üzerinden bulur. Varsayılan yerel geliştirme bilgileri: veritabanı ve kullanıcı `uretim360`, şifre `uretim360_dev`. Bunlar `.env` dosyasından değiştirilebilir. `.env.example` paylaşılabilen örnektir; `.env` Git’e ve Docker imajına dahil edilmez. Compose proje kökündeki `.env` dosyasını okur ve API’ye `POSTGRES_*` ayarlarını aktarır; API ve migration komutları ortak TypeORM bağlantı ayarlarını kullanır.
 
 Veriler `postgres_data` adlı Docker volume’unda saklanır; `docker compose down` ile silinmez. `docker compose down -v` verileri de siler. Kullanıcı/şifre ortam değişkenleri yalnızca ilk veritabanı oluşturulurken uygulanır.
 
@@ -172,3 +172,7 @@ Pasif kullanıcı ve şirketin hem yeni girişi hem mevcut token'ı engellenir. 
 ```sh
 RUN_DB_TESTS=1 node --env-file=.env --experimental-vm-modules node_modules/jest/bin/jest.js --config test/jest-e2e.json --runInBand
 ```
+
+## Şirket ve hesap yönetimi
+
+Endpoint listesi, yetkiler ve şifre kurtarma denemesi için [şirket ve hesap yönetimi rehberine](docs/company-account-management.md) bakın. Yerel e-posta kutusu: http://localhost:8025

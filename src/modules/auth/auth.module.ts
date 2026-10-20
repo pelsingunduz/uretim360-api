@@ -8,13 +8,21 @@ import { AuthService } from './auth.service';
 import { LoginLimit } from './entities/login-limit.entity';
 import { LoginLimitGuard } from './guards/login-limit.guard';
 import { LoginLimitService } from './services/login-limit.service';
+import { MailModule } from '../mail/mail.module';
+import { PasswordController } from './password.controller';
+import { AccountSecurityService } from './services/account-security.service';
+import { PasswordReset } from './entities/password-reset.entity';
 import { Session } from './entities/session.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, Session, LoginLimit])],
-  controllers: [AuthController],
+  imports: [
+    TypeOrmModule.forFeature([User, Session, LoginLimit, PasswordReset]),
+    MailModule,
+  ],
+  controllers: [AuthController, PasswordController],
   providers: [
     AuthService,
+    AccountSecurityService,
     LoginLimitGuard,
     LoginLimitService,
     { provide: APP_GUARD, useClass: AuthGuard },

@@ -1,0 +1,104 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import { ListQueryDto } from '../../common/dto/list-query.dto';
+import { StatusDto } from '../../common/dto/status.dto';
+import { IdPipe } from '../../common/pipes/id.pipe';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { CreateUserDto } from '../users/dto/create-user.dto';
+import { UserResponseDto } from '../users/dto/user-response.dto';
+import { UserRole } from '../users/enums/user-role.enum';
+import { UsersService } from '../users/users.service';
+import { CompaniesService } from './companies.service';
+import { CompaniesPageDto } from './dto/companies-page.dto';
+import { CompanyResponseDto } from './dto/company-response.dto';
+import { CreateCompanyDto } from './dto/create-company.dto';
+
+@ApiTags('System companies')
+@ApiBearerAuth()
+@ApiUnauthorizedResponse()
+@ApiForbiddenResponse()
+@ApiBadRequestResponse()
+@Roles(UserRole.SYSTEM_ADMIN)
+@Controller('system/companies')
+export class SystemCompaniesController {
+  constructor(
+    private readonly companies: CompaniesService,
+    private readonly users: UsersService,
+  ) {}
+  @Post()
+  @ApiOperation({ summary: 'Systemadmin: şirket oluştur' })
+  @ApiCreatedResponse({ type: CompanyResponseDto })
+  create(@Body() dto: CreateCompanyDto) {
+    return this.companies.create(dto.name);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Systemadmin: şirketleri sayfalı listele' })
+  @ApiOkResponse({ type: CompaniesPageDto })
+  list(@Query() query: ListQueryDto) {
+    return this.companies.list(query);
+  }
+
+  @Get(':companyId')
+  @ApiOperation({ summary: 'Systemadmin: şirket detayı' })
+  @ApiOkResponse({ type: CompanyResponseDto })
+  @ApiNotFoundResponse()
+  get(@Param('companyId', IdPipe) id: number) {
+    return this.companies.get(id);
+  }
+
+  @Patch(':companyId')
+  @ApiOperation({ summary: 'Systemadmin: şirket adını güncelle' })
+  @ApiOkResponse({ type: CompanyResponseDto })
+  @ApiNotFoundResponse()
+  update(
+    @Param('companyId', IdPipe) id: number,
+    @Body() dto: CreateCompanyDto,
+  ) {
+    return this.companies.update(id, dto.name);
+  }
+
+  @Patch(':companyId/status')
+  @ApiOperation({
+    summary:
+      'Şirketi aktifleştir/pasifleştir; pasifleştirmede şirket oturumlarını iptal et',
+  })
+  @ApiOkResponse({ type: CompanyResponseDto })
+  @ApiNotFoundResponse()
+  status(@Param('companyId', IdPipe) id: number, @Body() dto: StatusDto) {
+    return this.companies.setStatus(id, dto.isActive);
+  }
+
+  @Post(':companyId/admins')
+  @ApiOperation({
+    summary: 'Systemadmin: aktif şirket için companyadmin oluştur',
+  })
+  @ApiCreatedResponse({ type: UserResponseDto })
+  @ApiNotFoundResponse()
+  @ApiConflictResponse()
+  admin(
+    @Param('companyId', IdPipe) companyId: number,
+    @Body() dto: CreateUserDto,
+  ) {
+    return this.users.create(companyId, UserRole.COMPANY_ADMIN, dto);
+  }
+}

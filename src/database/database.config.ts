@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { DataSourceOptions } from 'typeorm';
 import { Company } from '../modules/companies/entities/company.entity';
+import { PasswordReset } from '../modules/auth/entities/password-reset.entity';
 import { LoginLimit } from '../modules/auth/entities/login-limit.entity';
 import { Session } from '../modules/auth/entities/session.entity';
 import { User } from '../modules/users/entities/user.entity';
@@ -32,7 +33,7 @@ export function databaseConfig(
     username: required('POSTGRES_USER'),
     password: required('POSTGRES_PASSWORD'),
     database: required('POSTGRES_DB'),
-    entities: [User, Company, Session, LoginLimit],
+    entities: [User, Company, Session, LoginLimit, PasswordReset],
     migrations: [join(__dirname, 'migrations', '*.js')],
     synchronize: false,
     migrationsRun: false,
