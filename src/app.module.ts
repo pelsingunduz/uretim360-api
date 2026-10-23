@@ -1,3 +1,4 @@
+import { ProductionModule } from './modules/production/production.module';
 import { ProductsModule } from './modules/products/products.module';
 import { TimeSlotsModule } from './modules/time-slots/time-slots.module';
 import { OperationsModule } from './modules/operations/operations.module';
@@ -13,6 +14,7 @@ import { AuthModule } from './modules/auth/auth.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
+    ProductionModule,
     AuthModule,
     CompaniesModule,
     ProductsModule,

@@ -19,6 +19,7 @@ import { Company } from '../../companies/entities/company.entity';
   unique: true,
 })
 @Index('IDX_time_slots_company_active', ['companyId', 'isActive'])
+@Index('UQ_time_slots_company_id', ['companyId', 'id'], { unique: true })
 export class TimeSlot {
   @PrimaryGeneratedColumn() id: number;
   @Column({ name: 'company_id', type: 'integer' }) companyId: number;

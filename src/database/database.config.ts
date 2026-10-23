@@ -1,3 +1,5 @@
+import { ProductionRecord } from '../modules/production/entities/production-record.entity';
+import { ProductionAudit } from '../modules/production/entities/production-audit.entity';
 import { Product } from '../modules/products/entities/product.entity';
 import { TimeSlot } from '../modules/time-slots/entities/time-slot.entity';
 import { Operation } from '../modules/operations/entities/operation.entity';
@@ -49,6 +51,8 @@ export function databaseConfig(
       Operation,
       TimeSlot,
       Product,
+      ProductionRecord,
+      ProductionAudit,
     ],
     migrations: [join(__dirname, 'migrations', '*.js')],
     synchronize: false,

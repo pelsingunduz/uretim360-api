@@ -17,6 +17,7 @@ import { Company } from '../../companies/entities/company.entity';
   unique: true,
 })
 @Index('IDX_production_lines_company_active', ['companyId', 'isActive'])
+@Index('UQ_production_lines_company_id', ['companyId', 'id'], { unique: true })
 export class ProductionLine {
   @PrimaryGeneratedColumn() id: number;
   @Column({ name: 'company_id', type: 'integer' }) companyId: number;

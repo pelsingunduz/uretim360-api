@@ -180,3 +180,7 @@ Endpoint listesi, yetkiler ve şifre kurtarma denemesi için [şirket ve hesap y
 ## Üretim tanımları
 
 Bant, işçi, operasyon, saat aralığı ve ürün endpoint’leri için [üretim tanımları rehberine](docs/production-definitions.md) bakın. Companyadmin yönetir; employer yalnızca kendi şirketindeki aktif tanımları görür.
+
+## Üretim takibi
+
+Kayıt oluşturma, listeleme, düzeltme, kontrollü silme ve geçmişten geri alma için [üretim takibi rehberine](docs/production-tracking.md) bakın.

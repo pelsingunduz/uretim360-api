@@ -15,6 +15,7 @@ import { Company } from '../../companies/entities/company.entity';
 @Check('CHK_operations_name', 'length(btrim(name)) > 0')
 @Index('UQ_operations_company_name', ['companyId', 'name'], { unique: true })
 @Index('IDX_operations_company_active', ['companyId', 'isActive'])
+@Index('UQ_operations_company_id', ['companyId', 'id'], { unique: true })
 export class Operation {
   @PrimaryGeneratedColumn() id: number;
   @Column({ name: 'company_id', type: 'integer' }) companyId: number;

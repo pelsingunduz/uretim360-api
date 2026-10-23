@@ -17,6 +17,7 @@ import { UserRole } from '../enums/user-role.enum';
   'CHK_users_role_company',
   `("role" = 'systemadmin' AND "company_id" IS NULL) OR ("role" <> 'systemadmin' AND "company_id" IS NOT NULL)`,
 )
+@Index('UQ_users_company_id', ['companyId', 'id'], { unique: true })
 export class User {
   @PrimaryGeneratedColumn()
   id: number;
