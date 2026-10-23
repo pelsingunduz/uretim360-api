@@ -26,12 +26,10 @@ export class ProductionReferenceService {
       ? structuredClone(previous)
       : ({} as ProductionDefinitionSnapshot);
     if (!previous || previous.productionLine.id !== ids.productionLineId) {
-      const row = await manager
-        .getRepository(ProductionLine)
-        .findOne({
-          where: { id: ids.productionLineId, companyId, isActive: true },
-          lock: { mode: 'pessimistic_read' },
-        });
+      const row = await manager.getRepository(ProductionLine).findOne({
+        where: { id: ids.productionLineId, companyId, isActive: true },
+        lock: { mode: 'pessimistic_read' },
+      });
       if (!row)
         throw new BadRequestException(
           'Bant aktif değil veya şirketinize ait değil.',
@@ -39,12 +37,10 @@ export class ProductionReferenceService {
       result.productionLine = { id: row.id, name: row.name, color: row.color };
     }
     if (!previous || previous.worker.id !== ids.workerId) {
-      const row = await manager
-        .getRepository(Worker)
-        .findOne({
-          where: { id: ids.workerId, companyId, isActive: true },
-          lock: { mode: 'pessimistic_read' },
-        });
+      const row = await manager.getRepository(Worker).findOne({
+        where: { id: ids.workerId, companyId, isActive: true },
+        lock: { mode: 'pessimistic_read' },
+      });
       if (!row)
         throw new BadRequestException(
           'İşçi aktif değil veya şirketinize ait değil.',
@@ -52,12 +48,10 @@ export class ProductionReferenceService {
       result.worker = { id: row.id, name: row.name };
     }
     if (!previous || previous.operation.id !== ids.operationId) {
-      const row = await manager
-        .getRepository(Operation)
-        .findOne({
-          where: { id: ids.operationId, companyId, isActive: true },
-          lock: { mode: 'pessimistic_read' },
-        });
+      const row = await manager.getRepository(Operation).findOne({
+        where: { id: ids.operationId, companyId, isActive: true },
+        lock: { mode: 'pessimistic_read' },
+      });
       if (!row)
         throw new BadRequestException(
           'Operasyon aktif değil veya şirketinize ait değil.',
@@ -65,12 +59,10 @@ export class ProductionReferenceService {
       result.operation = { id: row.id, name: row.name, category: row.category };
     }
     if (!previous || previous.timeSlot.id !== ids.timeSlotId) {
-      const row = await manager
-        .getRepository(TimeSlot)
-        .findOne({
-          where: { id: ids.timeSlotId, companyId, isActive: true },
-          lock: { mode: 'pessimistic_read' },
-        });
+      const row = await manager.getRepository(TimeSlot).findOne({
+        where: { id: ids.timeSlotId, companyId, isActive: true },
+        lock: { mode: 'pessimistic_read' },
+      });
       if (!row)
         throw new BadRequestException(
           'Saat aralığı aktif değil veya şirketinize ait değil.',
@@ -84,12 +76,10 @@ export class ProductionReferenceService {
       };
     }
     if (!previous || previous.product.id !== ids.productId) {
-      const row = await manager
-        .getRepository(Product)
-        .findOne({
-          where: { id: ids.productId, companyId, isActive: true },
-          lock: { mode: 'pessimistic_read' },
-        });
+      const row = await manager.getRepository(Product).findOne({
+        where: { id: ids.productId, companyId, isActive: true },
+        lock: { mode: 'pessimistic_read' },
+      });
       if (!row)
         throw new BadRequestException(
           'Ürün aktif değil veya şirketinize ait değil.',
@@ -99,6 +89,7 @@ export class ProductionReferenceService {
         name: row.name,
         code: row.code,
         colorCode: row.colorCode,
+        finalOperationId: row.finalOperationId,
       };
     }
     return result;

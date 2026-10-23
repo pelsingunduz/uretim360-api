@@ -14,6 +14,8 @@ export interface ProductionDefinitionSnapshot {
     name: string;
     code: string | null;
     colorCode: string | null;
+    // Older snapshots lack this field; absence means the completion rule was unknown.
+    finalOperationId?: number | null;
   };
 }
 export interface ProductionState {

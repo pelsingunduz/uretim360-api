@@ -371,6 +371,82 @@ integration('Production tracking with PostgreSQL', () => {
     ).rejects.toMatchObject({ driverError: { code: '23514' } });
   });
 
+  it('validates product completion operations and preserves each production snapshot', async () => {
+    const productRoute = `/company/products/${refs.productId}`;
+    for (const value of [0, -1, '1', 1.5])
+      await request(app.getHttpServer())
+        .patch(productRoute)
+        .set(auth(adminA))
+        .send({ finalOperationId: value })
+        .expect(400);
+    await request(app.getHttpServer())
+      .patch(productRoute)
+      .set(auth(employer))
+      .send({ finalOperationId: refs.operationId })
+      .expect(403);
+    await request(app.getHttpServer())
+      .patch(productRoute)
+      .set(auth(adminA))
+      .send({ finalOperationId: foreign.operationId })
+      .expect(400);
+    const spare = await request(app.getHttpServer())
+      .post('/company/operations')
+      .set(auth(adminA))
+      .send({ name: 'Paketleme' })
+      .expect(201);
+    await request(app.getHttpServer())
+      .patch(`/company/operations/${spare.body.id}/status`)
+      .set(auth(adminA))
+      .send({ isActive: false })
+      .expect(200);
+    await request(app.getHttpServer())
+      .patch(productRoute)
+      .set(auth(adminA))
+      .send({ finalOperationId: spare.body.id })
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch(productRoute)
+      .set(auth(adminA))
+      .send({ finalOperationId: refs.operationId })
+      .expect(200);
+    const created = await create(payload('2026-12-01')).expect(201);
+    expect(
+      created.body.record.definitionSnapshot.product.finalOperationId,
+    ).toBe(refs.operationId);
+    await request(app.getHttpServer())
+      .patch(productRoute)
+      .set(auth(adminA))
+      .send({ finalOperationId: null })
+      .expect(200);
+    const corrected = await update(created.body.record.id, {
+      version: 1,
+      quantity: 120,
+      reason: 'Tekrar sayım',
+    }).expect(200);
+    expect(
+      corrected.body.record.definitionSnapshot.product.finalOperationId,
+    ).toBe(refs.operationId);
+    const newer = await create(payload('2026-12-02')).expect(201);
+    expect(
+      newer.body.record.definitionSnapshot.product.finalOperationId,
+    ).toBeNull();
+    const { Product } =
+      await import('../src/modules/products/entities/product.entity');
+    await expect(
+      db
+        .getRepository(Product)
+        .update(
+          { id: refs.productId },
+          { finalOperationId: foreign.operationId },
+        ),
+    ).rejects.toMatchObject({ driverError: { code: '23503' } });
+    await request(app.getHttpServer())
+      .post('/company/products')
+      .set(auth(adminA))
+      .send({ name: 'Tamamlanan ürün', finalOperationId: refs.operationId })
+      .expect(201);
+  });
+
   it('keeps historical names, permits quantity corrections on inactive definitions and filters snapshots', async () => {
     const created = await create(payload('2026-10-28')).expect(201);
     await request(app.getHttpServer())

@@ -184,3 +184,7 @@ Bant, işçi, operasyon, saat aralığı ve ürün endpoint’leri için [üreti
 ## Üretim takibi
 
 Kayıt oluşturma, listeleme, düzeltme, kontrollü silme ve geçmişten geri alma için [üretim takibi rehberine](docs/production-tracking.md) bakın.
+
+## Rapor hesaplama kuralları
+
+Ürüne son operasyon atama ve bitmiş ürün hesabının kapsamı için [raporlar ve bildirimler rehberine](docs/reports-and-notifications.md) bakın. #58–#63 tamamlandı: günlük/gruplu raporlar, Excel uyumlu CSV, Mailpit üzerinden günlük özet e-postası ve kişisel tercihlere bağlı kalıcı gönderim kuyruğu. Swagger’da **Üretim raporları** ve **Bildirimler** bölümlerini kullanın. Tercihler varsayılan kapalıdır; otomatik günlük özet saati Europe/Istanbul’a göredir.

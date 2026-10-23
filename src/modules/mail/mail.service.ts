@@ -1,3 +1,4 @@
+import type { DailyReportResponseDto } from '../reports/dto/daily-report-response.dto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
@@ -10,6 +11,34 @@ export class MailService {
       this.config.get<string>('APP_URL') || 'http://localhost:3000';
     const url = new URL('/auth/reset-password', baseUrl);
     url.searchParams.set('token', token);
+    await this.send({
+      to: email,
+      subject: 'Üretim360 şifre yenileme',
+      text: `Şifrenizi yenilemek için bağlantıyı açın:\n${url.toString()}\n\nBağlantı 15 dakika geçerlidir ve tek kullanımlıktır.\nSwagger ile denemek için kod:\n${token}\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.`,
+    });
+  }
+  async sendDailyReport(
+    email: string,
+    report: DailyReportResponseDto,
+    jobId: number,
+  ): Promise<void> {
+    const warning =
+      report.completionCoverage === 'partial'
+        ? '\nUyarı: Son operasyon bilgisi eksik kayıtlar var; bitmiş ürün hesabı kısmi.\n'
+        : '';
+    await this.send({
+      to: email,
+      messageId: `<uretim360-daily-${jobId}@notifications.uretim360.local>`,
+      subject: `Üretim360 günlük üretim özeti — ${report.date}`,
+      text: `Üretim günü: ${report.date}\nİşlem adedi: ${report.operationQuantity}\nBildirilen bitmiş ürün adedi: ${report.finishedQuantity}\nKayıt sayısı: ${report.recordCount}\nBant: ${report.productionLineCount}\nİşçi: ${report.workerCount}\nOperasyon: ${report.operationCount}\nÜrün: ${report.productCount}\nSınıflandırılamayan kayıt: ${report.unclassifiedRecordCount}\nSınıflandırılamayan işlem adedi: ${report.unclassifiedOperationQuantity}\n${warning}\nBu özet ilk gönderim denemesinde hesaplanmıştır. Daha sonraki düzeltmeler için uygulamadaki güncel raporu inceleyin.`,
+    });
+  }
+  private async send(message: {
+    to: string;
+    subject: string;
+    text: string;
+    messageId?: string;
+  }): Promise<void> {
     const user = this.config.get<string>('SMTP_USER');
     const transport = nodemailer.createTransport({
       host: this.config.get<string>('SMTP_HOST') || 'localhost',
@@ -31,9 +60,7 @@ export class MailService {
       from:
         this.config.get<string>('MAIL_FROM') ||
         'Üretim360 <noreply@uretim360.example>',
-      to: email,
-      subject: 'Üretim360 şifre yenileme',
-      text: `Şifrenizi yenilemek için bağlantıyı açın:\n${url.toString()}\n\nBağlantı 15 dakika geçerlidir ve tek kullanımlıktır.\nSwagger ile denemek için kod:\n${token}\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.`,
+      ...message,
     });
   }
 }

@@ -1,4 +1,9 @@
-import { ApiProperty, OmitType, PickType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PickType,
+} from '@nestjs/swagger';
 import { ProductionLineResponseDto } from '../../production-lines/dto/production-line-response.dto';
 import { WorkerResponseDto } from '../../workers/dto/worker-response.dto';
 import { OperationResponseDto } from '../../operations/dto/operation-response.dto';
@@ -32,7 +37,15 @@ class ProductSnapshotDto extends PickType(ProductResponseDto, [
   'name',
   'code',
   'colorCode',
-] as const) {}
+] as const) {
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Kayıt anındaki son operasyon; eski kayıtlarda bulunmayabilir.',
+  })
+  finalOperationId?: number | null;
+}
 export class DefinitionSnapshotDto {
   @ApiProperty({ type: LineSnapshotDto }) productionLine: LineSnapshotDto;
   @ApiProperty({ type: WorkerSnapshotDto }) worker: WorkerSnapshotDto;

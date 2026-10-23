@@ -9,6 +9,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Operation } from '../../operations/entities/operation.entity';
 import { Company } from '../../companies/entities/company.entity';
 
 @Entity('products')
@@ -28,6 +29,14 @@ export class Product {
   code: string | null;
   @Column({ name: 'color_code', type: 'varchar', length: 60, nullable: true })
   colorCode: string | null;
+  @Column({ name: 'final_operation_id', type: 'integer', nullable: true })
+  finalOperationId: number | null;
+  @ManyToOne(() => Operation, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn([
+    { name: 'company_id', referencedColumnName: 'companyId' },
+    { name: 'final_operation_id', referencedColumnName: 'id' },
+  ])
+  finalOperation: Operation | null;
   @Column({ name: 'is_active', default: true }) isActive: boolean;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

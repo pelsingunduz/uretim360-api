@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { ListQueryDto } from '../../common/dto/list-query.dto';
+import { Operation } from '../operations/entities/operation.entity';
 import { Company } from '../companies/entities/company.entity';
 import { UserRole } from '../users/enums/user-role.enum';
 import { Product } from './entities/product.entity';
@@ -22,6 +23,7 @@ function toResponse(record: Product): ProductResponseDto {
     name: record.name,
     code: record.code,
     colorCode: record.colorCode,
+    finalOperationId: record.finalOperationId,
     isActive: record.isActive,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
@@ -39,6 +41,11 @@ export class ProductsService {
     try {
       return await this.db.transaction(async (manager) => {
         await this.lockActiveCompany(manager, companyId);
+        await this.validateFinalOperation(
+          manager,
+          companyId,
+          dto.finalOperationId,
+        );
         const records = manager.getRepository(Product);
         return toResponse(
           await records.save(
@@ -46,6 +53,7 @@ export class ProductsService {
               name: dto.name,
               code: dto.code,
               colorCode: dto.colorCode,
+              finalOperationId: dto.finalOperationId ?? null,
               companyId,
             }),
           ),
@@ -113,6 +121,17 @@ export class ProductsService {
           lock: { mode: 'pessimistic_write' },
         });
         if (!record) throw new NotFoundException('Tanım bulunamadı.');
+        if (
+          dto.finalOperationId !== undefined &&
+          dto.finalOperationId !== record.finalOperationId
+        ) {
+          await this.validateFinalOperation(
+            manager,
+            companyId,
+            dto.finalOperationId,
+          );
+          record.finalOperationId = dto.finalOperationId;
+        }
         if (dto.name !== undefined) record.name = dto.name;
         if (dto.code !== undefined) record.code = dto.code;
         if (dto.colorCode !== undefined) record.colorCode = dto.colorCode;
@@ -138,6 +157,23 @@ export class ProductsService {
     });
   }
 
+  private async validateFinalOperation(
+    manager: EntityManager,
+    companyId: number,
+    id: number | null | undefined,
+  ) {
+    if (id == null) return;
+    const operation = await manager
+      .getRepository(Operation)
+      .findOne({
+        where: { id, companyId, isActive: true },
+        lock: { mode: 'pessimistic_read' },
+      });
+    if (!operation)
+      throw new BadRequestException(
+        'Son operasyon aktif değil veya şirketinize ait değil.',
+      );
+  }
   private requireCompany(companyId: number): void {
     if (!Number.isSafeInteger(companyId) || companyId < 1)
       throw new ForbiddenException('Şirket kapsamı gerekli.');

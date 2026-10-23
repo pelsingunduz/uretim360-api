@@ -1,3 +1,5 @@
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { ProductionModule } from './modules/production/production.module';
 import { ProductsModule } from './modules/products/products.module';
 import { TimeSlotsModule } from './modules/time-slots/time-slots.module';
@@ -15,6 +17,8 @@ import { AuthModule } from './modules/auth/auth.module';
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
     ProductionModule,
+    ReportsModule,
+    NotificationsModule,
     AuthModule,
     CompaniesModule,
     ProductsModule,

@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 export class ProductResponseDto {
+  @ApiProperty({ type: Number, nullable: true }) finalOperationId:
+    number | null;
   @ApiProperty() id: number;
   @ApiProperty() companyId: number;
   @ApiProperty() name: string;

@@ -1,3 +1,5 @@
+import { NotificationPreference } from '../modules/notifications/entities/notification-preference.entity';
+import { NotificationJob } from '../modules/notifications/entities/notification-job.entity';
 import { ProductionRecord } from '../modules/production/entities/production-record.entity';
 import { ProductionAudit } from '../modules/production/entities/production-audit.entity';
 import { Product } from '../modules/products/entities/product.entity';
@@ -53,6 +55,8 @@ export function databaseConfig(
       Product,
       ProductionRecord,
       ProductionAudit,
+      NotificationPreference,
+      NotificationJob,
     ],
     migrations: [join(__dirname, 'migrations', '*.js')],
     synchronize: false,
