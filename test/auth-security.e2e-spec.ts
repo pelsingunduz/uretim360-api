@@ -554,6 +554,7 @@ integration('Auth security with PostgreSQL', () => {
         SMTP_SECURE: 'false',
         MAIL_FROM: 'Üretim360 <noreply@uretim360.example>',
         APP_URL: 'http://localhost:3000',
+        WEB_URL: '',
       }),
     );
     const email = `mailpit-${schema}@test.example`;
@@ -648,4 +649,30 @@ integration('Auth security with PostgreSQL', () => {
       .execute();
     await login(admin.email).expect(200);
   }, 15000);
+  it('sends frontend reset links with the token in a fragment when WEB_URL is configured', async () => {
+    if (process.env.RUN_SMTP_TESTS !== '1') return;
+    const mail = new MailService(
+      new ConfigService({
+        SMTP_HOST: '127.0.0.1',
+        SMTP_PORT: '1025',
+        SMTP_SECURE: 'false',
+        MAIL_FROM: 'Üretim360 <noreply@uretim360.example>',
+        WEB_URL: 'http://localhost:5173',
+      }),
+    );
+    const email = `frontend-${randomUUID()}@test.example`;
+    const token = 'a'.repeat(64);
+    await mail.sendPasswordReset(email, token);
+    const response = await fetch(
+      `http://127.0.0.1:8025/api/v1/search?query=${encodeURIComponent('to:' + email)}`,
+    );
+    expect(response.ok).toBe(true);
+    const data = (await response.json()) as { messages: Array<{ ID: string }> };
+    expect(data.messages).toHaveLength(1);
+    const messageResponse = await fetch(
+      `http://127.0.0.1:8025/api/v1/message/${data.messages[0].ID}`,
+    );
+    const message = (await messageResponse.json()) as { Text: string };
+    expect(message.Text).toContain(`http://localhost:5173/#reset=${token}`);
+  });
 });

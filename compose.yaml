@@ -1,4 +1,12 @@
 services:
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      - api
+    init: true
+
   api:
     build: .
     ports:
@@ -11,6 +19,7 @@ services:
       SMTP_SECURE: "false"
       MAIL_FROM: ${MAIL_FROM:-Üretim360 <noreply@uretim360.example>}
       APP_URL: ${APP_URL:-http://localhost:3000}
+      WEB_URL: ${WEB_URL:-http://localhost:5173}
       NOTIFICATION_WORKER_ENABLED: ${NOTIFICATION_WORKER_ENABLED:-true}
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432

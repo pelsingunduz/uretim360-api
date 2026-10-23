@@ -1,0 +1,178 @@
+import { useState } from 'react';
+import { Plus, ClipboardList, Package, Users, Layers } from 'lucide-react';
+import {
+  Coverage,
+  Field,
+  PageTitle,
+  Panel,
+  Resource,
+  Empty,
+} from '../components/ui';
+import { api, query } from '../lib/api';
+import { useResource } from '../lib/hooks';
+import { today, dayOffset, number } from '../lib/dates';
+import type { Daily, GroupReport } from '../lib/types';
+export default function DashboardPage({ onAdd }: { onAdd: () => void }) {
+  const [date, setDate] = useState(today);
+  const resource = useResource(
+    async (signal) => {
+      const dates = Array.from({ length: 7 }, (_, i) => dayOffset(date, i - 6));
+      const [days, lines] = await Promise.all([
+        Promise.all(
+          dates.map((date) =>
+            api<Daily>('/company/reports/daily' + query({ date }), { signal }),
+          ),
+        ),
+        api<GroupReport>(
+          '/company/reports/grouped' +
+            query({
+              dateFrom: date,
+              dateTo: date,
+              groupBy: 'productionLine',
+              limit: 100,
+            }),
+          { signal },
+        ),
+      ]);
+      return { daily: days[6], days, lines };
+    },
+    [date],
+  );
+  return (
+    <>
+      <PageTitle
+        title="Üretimin nabzı burada."
+        subtitle="Günlük hareketleri ve son yedi günlük üretim akışını izleyin."
+        action={
+          <button className="primary" onClick={onAdd}>
+            <Plus size={17} /> Üretim ekle
+          </button>
+        }
+      />
+      <div className="toolbar">
+        <Field
+          label="Özet günü"
+          type="date"
+          required
+          value={date}
+          onChange={(e) => {
+            if (e.target.value) setDate(e.target.value);
+          }}
+        />
+        <button onClick={resource.reload}>Özeti yenile</button>
+      </div>
+      <Resource {...resource}>
+        {resource.data && (
+          <>
+            <Coverage
+              value={resource.data.daily.completionCoverage}
+              count={resource.data.daily.unclassifiedRecordCount}
+            />
+            <div className="dashboard-metrics">
+              {[
+                [
+                  ClipboardList,
+                  'İşlem adedi',
+                  resource.data.daily.operationQuantity,
+                  'işlem',
+                ],
+                [
+                  Package,
+                  'Bitmiş ürün adedi',
+                  resource.data.daily.finishedQuantity,
+                  'bildirilen adet',
+                ],
+                [
+                  Users,
+                  'Kayıtlardaki işçi',
+                  resource.data.daily.workerCount,
+                  'kişi',
+                ],
+                [
+                  Layers,
+                  'Kayıtlardaki bant',
+                  resource.data.daily.productionLineCount,
+                  'bant',
+                ],
+              ].map(([Icon, label, value, unit], i) => {
+                const Symbol = Icon as typeof Package;
+                return (
+                  <div className="metric-card" key={i}>
+                    <span className="metric-icon">
+                      <Symbol size={21} />
+                    </span>
+                    <p>{String(label)}</p>
+                    <strong>{number(value as number)}</strong>
+                    <small>{String(unit)}</small>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="dashboard-columns">
+              <Panel title="Son 7 gün · İşlem adedi">
+                <figure
+                  className="live-chart"
+                  aria-label="Son yedi günün işlem adedi grafiği"
+                >
+                  {resource.data.days.map((day) => (
+                    <div className="live-chart-column" key={day.date}>
+                      <strong>{number(day.operationQuantity)}</strong>
+                      <div className="live-chart-track">
+                        <i
+                          style={{
+                            height: `${day.operationQuantity ? Math.max(2, (day.operationQuantity / Math.max(1, ...resource.data!.days.map((d) => d.operationQuantity))) * 100) : 0}%`,
+                          }}
+                        />
+                      </div>
+                      <span>{day.date.slice(5)}</span>
+                    </div>
+                  ))}
+                </figure>
+                <p className="hint">
+                  Grafik işlem adetlerini gösterir; bitmiş ürün sayısı ayrı
+                  hesaplanır.
+                </p>
+              </Panel>
+              <Panel title="Bantlara göre günlük hareket">
+                {!resource.data.lines.items.length ? (
+                  <Empty>Seçilen günde bant kaydı yok.</Empty>
+                ) : (
+                  resource.data.lines.items
+                    .slice()
+                    .sort((a, b) => b.operationQuantity - a.operationQuantity)
+                    .slice(0, 6)
+                    .map((row) => (
+                      <div className="bar-row" key={row.id}>
+                        <div>
+                          <strong>{row.name}</strong>
+                          <span>{number(row.operationQuantity)} işlem</span>
+                        </div>
+                        <div className="bar-track">
+                          <i
+                            style={{
+                              width: `${(row.operationQuantity / Math.max(1, ...resource.data!.lines.items.map((r) => r.operationQuantity))) * 100}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))
+                )}
+                {resource.data.lines.hasMore && (
+                  <p className="hint">
+                    İlk 100 bant içinden gösterilir. Tüm bantları Raporlar
+                    bölümünde inceleyin.
+                  </p>
+                )}
+                <p className="hint">
+                  {number(resource.data.daily.recordCount)} üretim kaydı ·{' '}
+                  {number(resource.data.daily.operationCount)} operasyon ·{' '}
+                  {number(resource.data.daily.productCount)} ürün
+                </p>
+              </Panel>
+            </div>
+          </>
+        )}
+      </Resource>
+    </>
+  );
+}

@@ -14,7 +14,9 @@ pgAdmin container'ı veritabanına Docker ağı içinden `db:5432` ile bağlanı
 docker compose up --build -d
 ```
 
-API: http://localhost:3000
+Web arayüzü: http://localhost:5173
+
+API/Swagger: http://localhost:3000/docs
 
 ```sh
 docker compose logs -f api   # Uygulama logları
@@ -188,3 +190,7 @@ Kayıt oluşturma, listeleme, düzeltme, kontrollü silme ve geçmişten geri al
 ## Rapor hesaplama kuralları
 
 Ürüne son operasyon atama ve bitmiş ürün hesabının kapsamı için [raporlar ve bildirimler rehberine](docs/reports-and-notifications.md) bakın. #58–#63 tamamlandı: günlük/gruplu raporlar, Excel uyumlu CSV, Mailpit üzerinden günlük özet e-postası ve kişisel tercihlere bağlı kalıcı gönderim kuyruğu. Swagger’da **Üretim raporları** ve **Bildirimler** bölümlerini kullanın. Tercihler varsayılan kapalıdır; otomatik günlük özet saati Europe/Istanbul’a göredir.
+
+## Web arayüzü (#64–#69)
+
+React arayüzü `frontend/` klasöründedir ve yeni NestJS API’ye bağlanmıştır. Docker ile http://localhost:5173 üzerinden açılır. Giriş/oturum, rol bazlı şirket ve hesap yönetimi, üretim tanımları, kayıt/düzeltme/geçmiş, dashboard/rapor/CSV ve kişisel bildirim ekranları hazırdır. [Kurulum ve ekran eşleştirmeleri](docs/frontend-integration.md).

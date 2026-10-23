@@ -9,8 +9,12 @@ export class MailService {
   async sendPasswordReset(email: string, token: string): Promise<void> {
     const baseUrl =
       this.config.get<string>('APP_URL') || 'http://localhost:3000';
-    const url = new URL('/auth/reset-password', baseUrl);
-    url.searchParams.set('token', token);
+    const webUrl = this.config.get<string>('WEB_URL');
+    const url = webUrl
+      ? new URL('/', webUrl)
+      : new URL('/auth/reset-password', baseUrl);
+    if (webUrl) url.hash = `reset=${token}`;
+    else url.searchParams.set('token', token);
     await this.send({
       to: email,
       subject: 'Üretim360 şifre yenileme',

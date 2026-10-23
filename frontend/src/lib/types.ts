@@ -1,0 +1,115 @@
+export type Role = 'systemadmin' | 'companyadmin' | 'employer';
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  companyId: number | null;
+  isActive?: boolean;
+}
+export interface Company {
+  id: number;
+  name: string;
+  isActive: boolean;
+}
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+export type DefinitionKind =
+  'production-lines' | 'workers' | 'operations' | 'time-slots' | 'products';
+export interface Definition {
+  id: number;
+  name: string;
+  isActive: boolean;
+  color?: string;
+  category?: string;
+  startTime?: string;
+  endTime?: string;
+  crossesMidnight?: boolean;
+  code?: string | null;
+  colorCode?: string | null;
+  finalOperationId?: number | null;
+}
+export interface Production {
+  id: number;
+  productionDate: string;
+  productionLineId: number;
+  workerId: number;
+  operationId: number;
+  timeSlotId: number;
+  productId: number;
+  quantity: number;
+  note: string;
+  version: number;
+  deletedAt: string | null;
+  definitionSnapshot: {
+    productionLine: Definition;
+    worker: Definition;
+    operation: Definition;
+    timeSlot: Definition;
+    product: Definition;
+  };
+}
+export interface Mutation {
+  record: Production;
+  auditId: number;
+  undoUntil: string | null;
+  replayed: boolean;
+}
+export interface Audit {
+  id: number;
+  recordId: number;
+  actorId: number;
+  action: 'create' | 'update' | 'delete' | 'undo';
+  reason: string;
+  beforeState: Production | null;
+  afterState: Production;
+  canUndo: boolean;
+  undoUntil: string | null;
+  createdAt: string;
+}
+export interface Counts {
+  recordCount: number;
+  operationQuantity: number;
+  finishedQuantity: number;
+  unclassifiedRecordCount: number;
+  unclassifiedOperationQuantity: number;
+  completionCoverage: 'complete' | 'partial';
+}
+export interface Daily extends Counts {
+  date: string;
+  productionLineCount: number;
+  workerCount: number;
+  operationCount: number;
+  productCount: number;
+}
+export interface GroupRow extends Counts {
+  id: number;
+  name: string;
+}
+export type GroupBy = 'productionLine' | 'worker' | 'product' | 'operation';
+export interface GroupReport {
+  items: GroupRow[];
+  page: number;
+  limit: number;
+  hasMore: boolean;
+}
+export interface Preferences {
+  dailyEmailEnabled: boolean;
+  dailyEmailTime: string;
+  timeZone: string;
+}
+export interface Job {
+  id: number;
+  reportDate: string;
+  status: 'pending' | 'processing' | 'sent' | 'failed' | 'cancelled';
+  attempts: number;
+  nextAttemptAt: string;
+  lastErrorCode: string | null;
+  sentAt: string | null;
+  createdAt: string;
+}
+export type Definitions = Record<DefinitionKind, Definition[]>;
