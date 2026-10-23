@@ -194,3 +194,6 @@ Kayıt oluşturma, listeleme, düzeltme, kontrollü silme ve geçmişten geri al
 ## Web arayüzü (#64–#69)
 
 React arayüzü `frontend/` klasöründedir ve yeni NestJS API’ye bağlanmıştır. Docker ile http://localhost:5173 üzerinden açılır. Giriş/oturum, rol bazlı şirket ve hesap yönetimi, üretim tanımları, kayıt/düzeltme/geçmiş, dashboard/rapor/CSV ve kişisel bildirim ekranları hazırdır. [Kurulum ve ekran eşleştirmeleri](docs/frontend-integration.md).
+# Canlıya hazırlık
+
+Sunucu kurulumu, HTTPS, migration sırası ve yedek/geri yükleme adımları için [canlıya çıkış rehberine](docs/production-release.md) bakın. Üretim ortamı `compose.production.yaml` ile ayrı çalışır; yerel `compose.yaml` ile birleştirilmez.

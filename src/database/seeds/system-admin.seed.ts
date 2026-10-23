@@ -27,7 +27,7 @@ async function seedSystemAdmin(): Promise<void> {
       if (!email || email.length > 254 || !isEmail(email)) {
         throw new Error('SEED_ADMIN_EMAIL geçerli bir e-posta olmalı.');
       }
-      if (!password || password.length < 8 || password.length > 128) {
+      if (!password || password.length < 12 || password.length > 128) {
         throw new Error('SEED_ADMIN_PASSWORD 12–128 karakter olmalı.');
       }
       if (await users.existsBy({ email })) {

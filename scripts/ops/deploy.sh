@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+compose=(docker compose --env-file .env.production -f compose.production.yaml)
+"${compose[@]}" config --quiet
+"${compose[@]}" build api web
+"${compose[@]}" up -d --wait db
+# Stop all writers before schema changes. A failed migration leaves the app stopped.
+"${compose[@]}" stop edge web api
+bash scripts/ops/backup.sh
+"${compose[@]}" run --rm --no-deps api node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js
+"${compose[@]}" up -d --wait api web edge
+"${compose[@]}" exec -T api node -e 'fetch("http://127.0.0.1:3000/health/ready",{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'
+echo 'Dağıtım tamamlandı; domain üzerinden giriş ve üretim akışını da doğrulayın.'
