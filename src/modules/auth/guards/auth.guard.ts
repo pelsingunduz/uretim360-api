@@ -29,9 +29,12 @@ export class AuthGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+    // Giriş gibi herkese açık yollarda mevcut oturum aramayız.
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    // Authorization başlığından oturum anahtarını oku. Bu projede token JWT değildir;
+    // rastgele üretilmiş 64 onaltılık karakterdir, özetiyle veritabanında aranır.
     const match = /^Bearer ([a-f0-9]{64})$/i.exec(
       request.headers.authorization ?? '',
     );
@@ -46,6 +49,7 @@ export class AuthGuard implements CanActivate {
       .andWhere('session.expiresAt > CURRENT_TIMESTAMP')
       .getOne();
 
+    // Her istekte güncel aktiflik kontrol edilir: hesap/şirket kapatılmışsa eski token da çalışmaz.
     const user = session?.user;
     if (
       !session ||
@@ -55,6 +59,7 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Oturum geçersiz veya süresi dolmuş.');
     }
 
+    // Doğrulanan kullanıcıyı isteğe ekle; controller bunu @Req ile okuyabilir.
     request.user = {
       id: user.id,
       name: user.name,

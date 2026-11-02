@@ -25,6 +25,7 @@ import { Session } from './entities/session.entity';
     AccountSecurityService,
     LoginLimitGuard,
     LoginLimitService,
+    // Bu kayıt AuthGuard kontrolünü uygulama genelinde açar; @Public işaretli yollar istisnadır.
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
 })

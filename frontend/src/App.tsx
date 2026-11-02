@@ -12,6 +12,8 @@ import HistoryPage from './pages/HistoryPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ProfilePage from './pages/ProfilePage';
 import { Notice } from './components/ui';
+// Oturum açıldıktan sonra seçili sayfayı göster. useState, ekranın hatırladığı bilgiyi tutar.
+// Burada sayfa seçimi state ile yapılır; ayrı bir router kütüphanesi kullanılmıyor.
 function SessionApp() {
   const { user } = useAuth();
   const [page, setPage] = useState<PageName>(
@@ -79,6 +81,7 @@ function Root() {
     );
   return auth.user ? <SessionApp key={auth.user.id} /> : <AuthPage />;
 }
+// AuthProvider, giriş yapan kullanıcı bilgisini alt bileşenlerin ortak kullanmasını sağlar.
 export default function App() {
   return (
     <AuthProvider>

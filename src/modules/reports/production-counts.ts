@@ -7,7 +7,8 @@ export interface CountableProduction {
   definitionSnapshot: ProductionDefinitionSnapshot;
 }
 
-/** Quantities are reported operations and completions, not distinct physical units. */
+/** İşlem adedi ile bitmiş ürün adedi farklıdır: 10 dikim + 10 paketleme = 20 işlem olabilir.
+ * Paketleme son operasyonsa bu örnekte bitmiş adet 10 olur; 20 farklı ürün üretilmiş sayılmaz. */
 export function productionCounts(records: Iterable<CountableProduction>) {
   let operationQuantity = 0;
   let finishedQuantity = 0;
@@ -17,6 +18,8 @@ export function productionCounts(records: Iterable<CountableProduction>) {
     if (record.deletedAt !== null) continue;
     operationQuantity += record.quantity;
     const finalOperationId = record.definitionSnapshot.product.finalOperationId;
+    // Son operasyon tanımlanmamışsa bu kaydın bitmiş ürün sayısına katkısını bilemeyiz.
+    // Bu durumda sonuç kapsamı partial (eksik) olur; işlem adedi yine toplama dahildir.
     if (finalOperationId == null) {
       unclassifiedRecordCount += 1;
       unclassifiedOperationQuantity += record.quantity;
@@ -24,7 +27,7 @@ export function productionCounts(records: Iterable<CountableProduction>) {
       finishedQuantity += record.quantity;
     }
   }
-  // Never silently lose integer precision when several large records are aggregated.
+  // Çok büyük toplamlar JavaScript sayı sınırını aşarsa sessizce yanlış sonuç verme.
   for (const value of [
     operationQuantity,
     finishedQuantity,

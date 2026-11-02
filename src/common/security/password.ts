@@ -12,6 +12,8 @@ function deriveKey(password: string, salt: string): Promise<Buffer> {
   });
 }
 
+// Şifreyi düz metin saklamıyoruz. Her şifreye rastgele salt ekleyip scrypt özeti üretiyoruz.
+// Salt gizli bir ikinci şifre değildir; aynı şifrelerin farklı özetler üretmesini sağlar.
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16).toString('hex');
   const hash = await deriveKey(password, salt);

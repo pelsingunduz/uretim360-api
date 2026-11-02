@@ -37,6 +37,7 @@ function recordDraft(record?: Production): Record<string, string> {
     reason: '',
   };
 }
+// Formdaki sayılar bile metin olarak gelir. API’ye gönderirken kimlikleri ve adedi sayıya çevir.
 function body(draft: Record<string, string>) {
   return {
     productionDate: draft.productionDate,
@@ -165,10 +166,13 @@ export default function ProductionPage() {
       </>
     );
   }
+  // Form gönderilince sayfayı yenilemek yerine API’ye isteği biz gönderiyoruz.
   async function create(event: FormEvent) {
     event.preventDefault();
     await action.run(async () => {
       const data = body(draft);
+      // Yanıt ağda kaybolursa aynı içerik için aynı requestId tekrar kullanılır.
+      // Sunucu bu kimlik sayesinde ikinci üretim kaydı açmak yerine önceki sonucu döndürebilir.
       const signature = JSON.stringify(data);
       if (!request.current || request.current.signature !== signature)
         request.current = { signature, id: crypto.randomUUID() };

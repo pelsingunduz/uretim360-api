@@ -42,8 +42,11 @@ import { WorkersService } from './workers.service';
 @ApiBadRequestResponse()
 @CompanyScoped()
 @Roles(UserRole.COMPANY_ADMIN, UserRole.EMPLOYER)
+// Bu sınıf /company/workers adresine gelen istekleri karşılar.
+// Api... etiketleri belge içindir; gerçek yetkiyi AuthGuard, Roles ve CompanyScoped denetler.
 @Controller('company/workers')
 export class WorkersController {
+  // Nest bu sınıfa hazır bir WorkersService verir; burada new ile kendimiz oluşturmuyoruz.
   constructor(private readonly service: WorkersService) {}
   @Post()
   @Roles(UserRole.COMPANY_ADMIN)
@@ -51,6 +54,8 @@ export class WorkersController {
   @ApiCreatedResponse({ type: WorkerResponseDto })
   @ApiConflictResponse()
   @ApiNotFoundResponse()
+  // @Body formdan gönderilen bilgiyi alır. Şirket kimliği ise güvenilir oturumdan gelir.
+  // Controller isteği karşılar; kayıt işini service yapar.
   create(@CurrentCompanyId() companyId: number, @Body() dto: CreateWorkerDto) {
     return this.service.create(companyId, dto);
   }
@@ -68,6 +73,8 @@ export class WorkersController {
     return this.service.list(companyId, request.user.role, query);
   }
 
+  // :id değişken bir adres parçasıdır: /company/workers/7 için id = 7 olur.
+  // IdPipe, gelen değerin uygun bir kimlik numarası olduğunu kontrol eder.
   @Get(':id')
   @ApiOperation({ summary: 'İşçiler: kendi şirketindeki tanımı getir' })
   @ApiOkResponse({ type: WorkerResponseDto })

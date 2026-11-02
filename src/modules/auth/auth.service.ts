@@ -46,6 +46,7 @@ export class AuthService {
       throw new UnauthorizedException('E-posta veya şifre hatalı.');
     }
 
+    // Süre saniye cinsinden: 8 saat x 60 dakika x 60 saniye. Tarih hesabı ise milisaniyedir.
     const expiresIn = 8 * 60 * 60;
     const expiresAt = new Date(Date.now() + expiresIn * 1000);
     const accessToken = randomBytes(32).toString('hex');
@@ -72,6 +73,7 @@ export class AuthService {
       }
       await manager.getRepository(Session).save({
         userId: current.id,
+        // Ham token kullanıcıya gönderilir; veritabanında yalnızca tek yönlü özeti saklanır.
         tokenHash: hashToken(accessToken),
         expiresAt,
       });

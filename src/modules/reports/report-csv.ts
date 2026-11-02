@@ -1,5 +1,5 @@
 import type { GroupedReportRowDto } from './dto/grouped-report-response.dto';
-// Quote separators/newlines and neutralize formulas when opened by spreadsheet software.
+// CSV bir metin tablosudur. Tırnakları kaçır; Excel’in metni formül sanmasını önle.
 export function csvCell(value: string | number): string {
   let text = String(value);
   if (/^[\s\uFEFF]*[=+@-]/u.test(text) || /^[\t\r\n]/u.test(text))

@@ -1,3 +1,5 @@
+// Sunucuyla konuşmanın ortak noktası. Token bu sekmenin sessionStorage alanında tutulur.
+// Ekranlar doğrudan fetch yazmak yerine aşağıdaki api yardımcısını kullanır.
 const TOKEN_KEY = 'uretim360.session';
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
 export function setToken(token: string | null) {
@@ -67,11 +69,14 @@ async function response(path: string, options: Options = {}) {
   const token = options.anonymous ? null : getToken();
   let result: Response;
   try {
+    // Tarayıcı /api/... adresini çağırır. Vite/Nginx bu öneki kaldırıp NestJS’e iletir.
+    // JSON.stringify, JavaScript nesnesini gönderilebilir JSON metnine çevirir.
     result = await fetch('/api' + path, {
       method: options.method ?? 'GET',
       signal: options.signal,
       cache: 'no-store',
       headers: {
+        // ... nesnenin alanlarını buraya açar. Token varsa Authorization başlığını ekle.
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.body !== undefined
           ? { 'Content-Type': 'application/json' }
@@ -105,6 +110,7 @@ async function response(path: string, options: Options = {}) {
   }
   return result;
 }
+// <T>, beklediğimiz yanıtın TypeScript tipidir. Sunucudan gelen veriyi kendi başına doğrulamaz.
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const result = await response(path, options);
   if (result.status === 204) return undefined as T;

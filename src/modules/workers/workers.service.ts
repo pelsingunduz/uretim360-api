@@ -15,6 +15,7 @@ import { CreateWorkerDto } from './dto/create-worker.dto';
 import { UpdateWorkerDto } from './dto/update-worker.dto';
 import { WorkerResponseDto } from './dto/worker-response.dto';
 
+// Veritabanından gelen nesneyi dışarıya göndermek istediğimiz alanlara dönüştürür.
 function toResponse(record: Worker): WorkerResponseDto {
   return {
     id: record.id,
@@ -32,13 +33,17 @@ export class WorkersService {
     @InjectRepository(Worker) private readonly records: Repository<Worker>,
   ) {}
 
+  // async: sonuç hemen gelmeyebilir; bu fonksiyon bir Promise (gelecek sonuç) döndürür.
   async create(companyId: number, dto: CreateWorkerDto) {
     this.requireCompany(companyId);
     try {
+      // Transaction: içerideki veritabanı işleri birlikte başarılı olur; hata olursa geri alınır.
+      // manager bu işlemin bağlantısıdır; içeride onun repository nesnesini kullanıyoruz.
       return await this.db.transaction(async (manager) => {
         await this.lockActiveCompany(manager, companyId);
         const records = manager.getRepository(Worker);
         return toResponse(
+          // create yalnızca bellekte nesne hazırlar; save onu gerçekten veritabanına yazar.
           await records.save(records.create({ name: dto.name, companyId })),
         );
       });
@@ -57,6 +62,8 @@ export class WorkersService {
     const active = role === UserRole.EMPLOYER ? true : query.isActive;
     const builder = this.records
       .createQueryBuilder('record')
+      // Sadece oturumdaki şirkete ait işçileri al. Bu filtre şirketlerin verilerini ayırır.
+      // :companyId değeri sorguya parametre olarak verilir.
       .where('record.companyId = :companyId', { companyId });
     if (active !== undefined)
       builder.andWhere('record.isActive = :active', { active });
@@ -64,6 +71,8 @@ export class WorkersService {
       builder.andWhere('(record.name ILIKE :search)', {
         search: `%${query.search}%`,
       });
+    // Sayfalama: page=2, limit=20 ise ilk 20 kaydı atla, sonraki 20 kaydı getir.
+    // total tüm eşleşmelerin sayısıdır; yalnızca bu sayfadaki kayıt sayısı değildir.
     const [records, total] = await builder
       .orderBy('record.name', 'ASC')
       .addOrderBy('record.id', 'ASC')
@@ -134,6 +143,7 @@ export class WorkersService {
     if (role !== UserRole.COMPANY_ADMIN && role !== UserRole.EMPLOYER)
       throw new ForbiddenException('Şirket hesabı gerekli.');
   }
+  // Okuma kilidi, transaction bitene kadar başka işlemin bu şirket satırını değiştirmesini bekletir.
   private async lockActiveCompany(
     manager: EntityManager,
     companyId: number,
@@ -144,6 +154,8 @@ export class WorkersService {
     });
     if (!company) throw new NotFoundException('Aktif şirket bulunamadı.');
   }
+  // PostgreSQL 23505 kodu benzersizlik kuralı ihlalidir. Diğer hataları olduğu gibi iletir.
+  // Bu çeviri yalnızca veritabanı gerçekten bu hata kodunu verdiğinde çalışır.
   private rethrowConflict(error: unknown): never {
     if (
       (error as { driverError?: { code?: string } }).driverError?.code ===

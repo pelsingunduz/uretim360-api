@@ -59,6 +59,8 @@ export function databaseConfig(
       NotificationJob,
     ],
     migrations: [join(__dirname, 'migrations', '*.js')],
+    // Tablo yapısını uygulama açılışında otomatik değiştirme.
+    // Yapı değişiklikleri migrations klasöründeki sıralı dosyalarla, ayrı komutla uygulanır.
     synchronize: false,
     migrationsRun: false,
   };

@@ -22,6 +22,8 @@ export class ProductionReferenceService {
     ids: ProductionReferenceIds,
     previous?: ProductionDefinitionSnapshot,
   ): Promise<ProductionDefinitionSnapshot> {
+    // Snapshot = kayıt anındaki tanımların kopyası. İşçinin adı sonradan değişse bile
+    // geçmiş üretimde eski ad görünür. Düzenlemede seçili kimlik değişmediyse eski kopya korunur.
     const result = previous
       ? structuredClone(previous)
       : ({} as ProductionDefinitionSnapshot);

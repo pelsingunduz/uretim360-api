@@ -13,6 +13,8 @@ import { CompaniesModule } from './modules/companies/companies.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
 
+// Ana bağlantı listesi: imports içindeki her modül uygulamanın bir bölümünü kurar.
+// Örneğin WorkersModule işçi işlemlerini, AuthModule giriş ve yetki kontrolünü getirir.
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),

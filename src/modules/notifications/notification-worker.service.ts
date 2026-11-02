@@ -31,6 +31,7 @@ export class NotificationWorker
     private readonly mail: MailService,
     private readonly config: ConfigService,
   ) {}
+  // Uygulama açılınca 30 saniyede bir kuyruğu kontrol et; aynı süreçte turlar üst üste binmesin.
   onModuleInit() {
     if (this.config.get<string>('NOTIFICATION_WORKER_ENABLED') === 'false')
       return;
@@ -105,6 +106,8 @@ export class NotificationWorker
     }
     return preferences.length;
   }
+  // Kuyruktan bir işi geçici olarak üstlen. Kilitli işi atlamak, birden çok sunucunun
+  // aynı işi aynı anda üstlenmesini önler. leaseUntil, yarım kalan işi yeniden alınabilir yapar.
   private async claim() {
     return this.db.transaction(async (manager) => {
       const repo = manager.getRepository(NotificationJob);
@@ -190,7 +193,8 @@ export class NotificationWorker
         });
         if (!saved.affected) return true;
       }
-      // Recheck account, company and opt-in immediately before delivery; never use caller-provided addresses.
+      // Göndermeden hemen önce hesap, şirket ve bildirim iznini yeniden kontrol et.
+      // Adresi istekten değil, doğrulanan kullanıcı kaydından al.
       const recipient = await this.recipient(job);
       if (!recipient) {
         await repo.update(owned, {

@@ -40,6 +40,8 @@ export class ProductionService {
     dto: CreateProductionRecordDto,
   ): Promise<ProductionMutationResponseDto> {
     this.requireCompany(companyId);
+    // requestId bu gönderimin kimliği; requestHash ise gönderilen içeriğin özetidir.
+    // Aynı kimlikle farklı içerik gönderilirse, eski kayıt yanlışlıkla tekrar kullanılamaz.
     const requestHash = hashToken(
       JSON.stringify([
         dto.productionDate,
@@ -72,7 +74,8 @@ export class ProductionService {
           companyId,
           dto,
         );
-        // ON CONFLICT DO NOTHING handles concurrent retries and the active-combination constraint atomically.
+        // Eşzamanlı iki istek gelirse benzersizlik kuralını veritabanı uygular.
+        // orIgnore çakışan eklemeyi atlar; aşağıdaki kod bunun tekrar mı, başka çakışma mı olduğunu ayırır.
         const inserted = await manager
           .createQueryBuilder()
           .insert()
@@ -271,6 +274,7 @@ export class ProductionService {
       if (record.deletedAt)
         throw new ConflictException('Kayıt zaten silinmiş.');
       const before = productionState(record);
+      // Kaydı tablodan kaldırma; silinme zamanını yaz. Buna soft delete denir; geçmiş korunur.
       record.deletedAt = new Date();
       record.deletedById = actorId;
       record.updatedById = actorId;
@@ -402,6 +406,8 @@ export class ProductionService {
       replayed,
     };
   }
+  // İşlemin önceki ve sonraki halini sakla: kim, neyi, neden değiştirdi?
+  // Geri alma işlemi için de bu kayıt kullanılır; geri alma süresi 15 dakikadır.
   private async audit(
     manager: EntityManager,
     record: ProductionRecord,
@@ -470,6 +476,8 @@ export class ProductionService {
     if (!record) throw new NotFoundException('Üretim kaydı bulunamadı.');
     return record;
   }
+  // İki kişi aynı kaydı açmış olabilir. Eski version ile gelen değişikliği reddederek
+  // birinin diğerinin yeni düzeltmesini fark etmeden ezmesini engelleriz.
   private requireVersion(record: ProductionRecord, version: number) {
     if (record.version !== version)
       throw new ConflictException(

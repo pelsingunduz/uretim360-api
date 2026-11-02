@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type DependencyList } from 'react';
 import { errorText } from './api';
+// Hook = bileşenlerin ortak ekran davranışını paylaşan fonksiyon.
+// useResource veriyi, yükleniyor durumunu ve hatayı birlikte yönetir; eski isteği iptal eder.
 export function useResource<T>(
   load: (signal: AbortSignal) => Promise<T>,
   dependencies: DependencyList,
@@ -27,6 +29,7 @@ export function useResource<T>(
   }, [...dependencies, revision]);
   return { data, error, loading, reload: () => setRevision((r) => r + 1) };
 }
+// Kaydetme gibi işlemler için ortak meşgul/hata durumu; işlem sürerken ikinci tıklamayı engeller.
 export function useAction() {
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);

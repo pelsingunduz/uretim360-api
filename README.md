@@ -1,3 +1,7 @@
+# Projeyi öğrenmek için
+
+Kodlamaya yeni başlıyorsanız [adım adım Türkçe proje rehberinden](docs/yeni-baslayan-rehberi.md) başlayın. Terimler, gerçek bir isteğin kod içindeki yolu ve üretim kuralları burada anlatılıyor. Her dosyanın görevi için [dosya haritasını](docs/dosya-haritasi.md) kullanın.
+
 ## pgAdmin
 
 `docker compose up -d` ile başlatın. Arayüz: http://localhost:5050

@@ -4,10 +4,14 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { requestLogger } from './common/observability/request-logger';
 
+// Başlangıç noktası: Node.js bu dosyayı çalıştırır; bootstrap sunucuyu hazırlar ve açar.
 async function bootstrap() {
+  // AppModule içindeki bölümleri bir araya getir. await, hazırlık bitene kadar bu fonksiyonu bekletir.
   const app = await NestFactory.create(AppModule);
   app.use(requestLogger);
 
+  // Bütün isteklerde DTO kurallarını uygula: türleri dönüştür, tanımsız alanları reddet.
+  // Örneğin işçi eklerken yalnızca beklenen alanlar kabul edilir; rastgele alan gönderilemez.
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,
@@ -16,6 +20,7 @@ async function bootstrap() {
     }),
   );
 
+  // Swagger, API yollarını görüp istek deneyebileceğin /docs sayfasını oluşturur.
   const config = new DocumentBuilder()
     .setTitle('Üretim360 API')
     .setDescription('Üretim takip uygulaması API dokümantasyonu')
@@ -28,6 +33,7 @@ async function bootstrap() {
   );
 
   app.enableShutdownHooks();
+  // PORT verilmemişse 3000 kullan. 0.0.0.0, Docker içinden de erişilebilmesini sağlar.
   await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
 }
 void bootstrap();

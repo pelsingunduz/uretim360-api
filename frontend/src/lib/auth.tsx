@@ -34,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
     setError('');
   }
+  // Token tek başına kullanıcı bilgisi değildir; /auth/me ile sunucudan güncel hesabı sor.
   async function load() {
     const startedWithToken = getToken();
     const current = await api<User>('/auth/me');
