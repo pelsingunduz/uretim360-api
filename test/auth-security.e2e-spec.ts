@@ -649,6 +649,43 @@ integration('Auth security with PostgreSQL', () => {
       .execute();
     await login(admin.email).expect(200);
   }, 15000);
+  it('does not count successful logins against the IP limit', async () => {
+    await db.getRepository(LoginLimit).clear();
+    // Aynı dış IP'den (ör. fabrika ağı) limitin üzerinde başarılı giriş.
+    for (let i = 0; i < 25; i += 1) await login(admin.email).expect(200);
+    const [limit] = await db.getRepository(LoginLimit).find();
+    expect(limit.attempts).toBe(0);
+    // Başarısız denemeler yine sayılır.
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: admin.email, password: 'wrong-password-123' })
+      .expect(401);
+    const [afterFailure] = await db.getRepository(LoginLimit).find();
+    expect(afterFailure.attempts).toBe(1);
+  }, 30000);
+  it('limits each client separately behind trusted proxies', async () => {
+    await db.getRepository(LoginLimit).clear();
+    const express = app.getHttpAdapter().getInstance();
+    express.set('trust proxy', 1);
+    try {
+      const fail = (ip: string) =>
+        request(app.getHttpServer())
+          .post('/auth/login')
+          .set('X-Forwarded-For', ip)
+          .send({ email: 'missing@test.example', password: 'wrong' });
+      for (let i = 0; i < 20; i += 1) await fail('198.51.100.7').expect(401);
+      await fail('198.51.100.7').expect(429);
+      // Aynı vekil arkasındaki başka bir istemci etkilenmez.
+      await request(app.getHttpServer())
+        .post('/auth/login')
+        .set('X-Forwarded-For', '198.51.100.8')
+        .send({ email: admin.email, password })
+        .expect(200);
+    } finally {
+      express.set('trust proxy', false);
+      await db.getRepository(LoginLimit).clear();
+    }
+  }, 30000);
   it('sends frontend reset links with the token in a fragment when WEB_URL is configured', async () => {
     if (process.env.RUN_SMTP_TESTS !== '1') return;
     const mail = new MailService(
