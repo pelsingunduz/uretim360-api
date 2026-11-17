@@ -12,6 +12,7 @@
 - İstek logu JSON: UTC zaman, sunucunun ürettiği takip numarası, yöntem, route şablonu, durum ve süre. `X-Request-Id` yanıt başlığı aynı numarayı içerir. Gövde, sorgu parametresi, e-posta, şifre, Authorization ve gerçek URL kaydedilmez. Sağlık yoklamaları logu doldurmaz.
 - #72: şirket izolasyonu, rol yetkisi, giriş/çıkış, şifre yenileme, üretim, çakışma, silme/geri alma, rapor ve kuyruk testleri.
 - #73: Ayrı `compose.production.yaml`. Caddy HTTPS giriş noktası, web ve API iç ağda, veritabanı dışarı port açmaz. pgAdmin/Mailpit canlı stack'te yok. Swagger kapalı. Dönen Docker logları servis başına yaklaşık 50 MB ile sınırlı.
+- Giriş limiti vekil arkasında: nginx `X-Forwarded-For` iletir, API `TRUST_PROXY_HOPS` kadar vekile güvenir (canlıda 2: Caddy + nginx, yerel Docker'da 1). Limit IP başına 15 dakikada 20 **başarısız** denemedir; başarılı giriş, şifre değiştirme ve şifre yenileme sayılmaz, `forgot-password` her istekte sayılır. API'yi vekilsiz doğrudan internete açarsanız `TRUST_PROXY_HOPS` 0 olmalı.
 - #74: PostgreSQL özel biçim yedeği ve ayrı boş deneme veritabanına atomik geri yükleme araçları. Canlı veritabanını silmez/üzerine yazmaz.
 
 ## Sunucu gelince ilk kurulum

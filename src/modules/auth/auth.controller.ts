@@ -7,6 +7,7 @@ import {
   Post,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -18,7 +19,10 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { LoginLimitGuard } from './guards/login-limit.guard';
+import {
+  LoginLimitGuard,
+  RefundLoginLimitOnSuccess,
+} from './guards/login-limit.guard';
 import { Public } from './decorators/public.decorator';
 import { CurrentUserDto } from './dto/current-user.dto';
 import type { AuthenticatedRequest } from './types/authenticated-request';
@@ -34,6 +38,7 @@ export class AuthController {
   @Public()
   @Post('login')
   @UseGuards(LoginLimitGuard)
+  @UseInterceptors(RefundLoginLimitOnSuccess)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Giriş yap ve oturum token’ı al',
@@ -45,7 +50,7 @@ export class AuthController {
   })
   @ApiTooManyRequestsResponse({
     description:
-      'IP başına 15 dakikada en fazla 20 giriş isteği. Retry-After başlığını bekleyin.',
+      'IP başına 15 dakikada en fazla 20 başarısız giriş denemesi (başarılı girişler sayılmaz). Retry-After başlığını bekleyin.',
   })
   @ApiOkResponse({ type: LoginResponseDto })
   login(@Body() dto: LoginDto) {

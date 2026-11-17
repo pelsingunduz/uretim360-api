@@ -10,6 +10,7 @@ import {
   Req,
   Res,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -31,7 +32,10 @@ import {
   ForgotPasswordResponseDto,
   ResetPasswordDto,
 } from './dto/password.dto';
-import { LoginLimitGuard } from './guards/login-limit.guard';
+import {
+  LoginLimitGuard,
+  RefundLoginLimitOnSuccess,
+} from './guards/login-limit.guard';
 import { passwordResetPage } from './password-reset.page';
 import { AccountSecurityService } from './services/account-security.service';
 import type { AuthenticatedRequest } from './types/authenticated-request';
@@ -45,6 +49,7 @@ export class PasswordController {
   @ApiBearerAuth()
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(LoginLimitGuard)
+  @UseInterceptors(RefundLoginLimitOnSuccess)
   @ApiOperation({
     summary: 'Mevcut şifreyi doğrulayarak değiştir; bütün oturumları kapat',
   })
@@ -73,6 +78,7 @@ export class PasswordController {
   @Post('reset-password')
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(LoginLimitGuard)
+  @UseInterceptors(RefundLoginLimitOnSuccess)
   @ApiOperation({
     summary:
       '15 dakikalık tek kullanımlık kodla şifreyi yenile; bütün oturumları kapat',

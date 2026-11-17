@@ -47,4 +47,18 @@ export class LoginLimitService {
       };
     });
   }
+
+  // Başarılı bir giriş/şifre işleminden sonra o isteğin harcadığı hakkı iade
+  // eder. Böylece limit yalnızca başarısız denemeleri sayar: aynı fabrika
+  // ağından (tek dış IP) sabah giriş yapan çok sayıda çalışan kilitlenmez,
+  // şifre deneyen biri ise 20 hatadan sonra yine durdurulur.
+  async refund(ip: string): Promise<void> {
+    await this.dataSource
+      .createQueryBuilder()
+      .update(LoginLimit)
+      .set({ attempts: () => 'GREATEST(attempts - 1, 0)' })
+      .where('key = :key', { key: hashToken(ip) })
+      .andWhere('resets_at > CURRENT_TIMESTAMP')
+      .execute();
+  }
 }

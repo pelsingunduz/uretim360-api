@@ -1,13 +1,17 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
+import { parseTrustProxyHops } from './common/http/trust-proxy';
 import { requestLogger } from './common/observability/request-logger';
 
 // Başlangıç noktası: Node.js bu dosyayı çalıştırır; bootstrap sunucuyu hazırlar ve açar.
 async function bootstrap() {
   // AppModule içindeki bölümleri bir araya getir. await, hazırlık bitene kadar bu fonksiyonu bekletir.
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Caddy/nginx arkasında gerçek istemci IP'sini kullan (giriş limiti buna bağlı).
+  app.set('trust proxy', parseTrustProxyHops(process.env.TRUST_PROXY_HOPS));
   app.use(requestLogger);
 
   // Bütün isteklerde DTO kurallarını uygula: türleri dönüştür, tanımsız alanları reddet.
