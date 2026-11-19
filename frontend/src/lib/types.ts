@@ -11,6 +11,12 @@ export interface Company {
   id: number;
   name: string;
   isActive: boolean;
+  // Yalnızca sistem yöneticisinin şirket listesinde gelir.
+  admins?: { id: number; name: string; email: string; isActive: boolean }[];
+}
+// Yeni hesap oluşturulunca dönen yanıt; şifre verilmediyse davet durumu da gelir.
+export interface CreatedUser extends User {
+  invitationSent?: boolean;
 }
 export interface Page<T> {
   items: T[];

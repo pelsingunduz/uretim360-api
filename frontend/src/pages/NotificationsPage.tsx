@@ -107,8 +107,8 @@ export default function NotificationsPage() {
       });
       action.setMessage(
         result.status === 'sent'
-          ? 'Bu günün özeti daha önce gönderilmiş. Yeni gönderim oluşturulmadı.'
-          : `Gönderim durumu: ${statuses[result.status]}. Mesaj henüz teslim edilmemiş olabilir.`,
+          ? 'Bu günün özeti size daha önce gönderilmiş.'
+          : 'Özet hazırlanıyor; birkaç dakika içinde e-postanıza gelecek.',
       );
       setPage(1);
       setRevision((n) => n + 1);
@@ -117,7 +117,7 @@ export default function NotificationsPage() {
   async function retry(id: number) {
     await action.run(async () => {
       await api(`/company/notifications/jobs/${id}/retry`, { method: 'POST' });
-      action.setMessage('Gönderim yeniden kuyruğa alındı.');
+      action.setMessage('E-posta tekrar gönderilecek.');
       setRevision((n) => n + 1);
     });
   }
@@ -125,7 +125,7 @@ export default function NotificationsPage() {
     <>
       <PageTitle
         title="Bildirimler"
-        subtitle="Günlük özet tercihlerinizi ve kendi gönderim kuyruğunuzu yönetin."
+        subtitle="Günlük üretim özetini e-postayla almak için ayarlarınızı yapın."
       />
       <div className="dashboard-columns">
         <Panel title="E-posta tercihlerim">
@@ -156,14 +156,14 @@ export default function NotificationsPage() {
                 onChange={(e) => setDate(e.target.value)}
               />
               <p className="hint">
-                Bugün veya önceki 365 gün için, kendi hesap adresinize
-                gönderilir. Kullanıcı ve gün başına tek gönderim işi açılır.
+                Seçtiğiniz günün özeti kendi e-posta adresinize gönderilir. Aynı
+                gün için yalnızca bir kez gönderilir.
               </p>
               <button
                 className="primary"
                 disabled={!preferences.data?.dailyEmailEnabled}
               >
-                <Mail size={16} /> E-posta kuyruğuna al
+                <Mail size={16} /> Özeti e-postama gönder
               </button>
               {!preferences.data?.dailyEmailEnabled && (
                 <p className="hint">
@@ -272,8 +272,8 @@ export default function NotificationsPage() {
           )}
         </Resource>
         <p className="hint">
-          Kuyruk yaklaşık 30 saniyede bir işlenir. Bu ekran görünürken durumlar
-          15 saniyede bir yenilenir.
+          E-postalar genellikle bir dakika içinde gönderilir; bu liste
+          kendiliğinden yenilenir.
         </p>
       </Panel>
     </>

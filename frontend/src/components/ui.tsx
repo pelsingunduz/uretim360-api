@@ -92,7 +92,6 @@ export function PageTitle({
   return (
     <div className="page-intro">
       <div>
-        <p className="page-eyebrow">ÜRETİM360 · ÇALIŞMA ALANI</p>
         <h1>{title}</h1>
         <p>{subtitle}</p>
       </div>

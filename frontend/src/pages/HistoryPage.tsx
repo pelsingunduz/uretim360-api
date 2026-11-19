@@ -13,7 +13,7 @@ import {
 } from '../components/ui';
 import { api, query } from '../lib/api';
 import { useAction, useResource } from '../lib/hooks';
-import { timestamp } from '../lib/dates';
+import { timestamp, dateText } from '../lib/dates';
 import type { Audit, Page, Production } from '../lib/types';
 const actions = {
   create: 'Oluşturma',
@@ -186,7 +186,7 @@ export default function HistoryPage() {
                   {record ? (
                     <dl className="details">
                       {[
-                        ['Gün', record.productionDate],
+                        ['Gün', dateText(record.productionDate)],
                         ['Bant', record.definitionSnapshot.productionLine.name],
                         ['İşçi', record.definitionSnapshot.worker.name],
                         ['Operasyon', record.definitionSnapshot.operation.name],

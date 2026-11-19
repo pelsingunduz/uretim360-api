@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
+import type { Role } from '../lib/types';
 export type PageName =
   | 'home'
   | 'production'
@@ -23,17 +24,34 @@ export type PageName =
   | 'history'
   | 'notifications'
   | 'profile';
+// [kimlik, menü adı, telefondaki kısa ad, simge, adres]
 const pages = [
-  ['home', 'Ana Sayfa', House],
-  ['production', 'Üretim Kaydı', ClipboardList],
-  ['definitions', 'Üretim Tanımları', Layers],
-  ['users', 'Hesap Yönetimi', Users],
-  ['companies', 'Şirket Yönetimi', Building2],
-  ['reports', 'Raporlar', ChartNoAxesCombined],
-  ['history', 'İşlem Geçmişi', History],
-  ['notifications', 'Bildirimler', Settings],
-  ['profile', 'Profil ve Güvenlik', UserRound],
+  ['home', 'Ana Sayfa', 'Ana Sayfa', House, 'ana-sayfa'],
+  ['production', 'Üretim Kaydı', 'Giriş', ClipboardList, 'uretim'],
+  ['definitions', 'Üretim Tanımları', 'Tanımlar', Layers, 'tanimlar'],
+  ['users', 'Hesap Yönetimi', 'Hesaplar', Users, 'hesaplar'],
+  ['companies', 'Şirket Yönetimi', 'Şirketler', Building2, 'sirketler'],
+  ['reports', 'Raporlar', 'Raporlar', ChartNoAxesCombined, 'raporlar'],
+  ['history', 'İşlem Geçmişi', 'Geçmiş', History, 'gecmis'],
+  ['notifications', 'Bildirimler', 'Bildirim', Settings, 'bildirimler'],
+  ['profile', 'Profil ve Güvenlik', 'Profil', UserRound, 'profil'],
 ] as const;
+// Rolün görebileceği sayfalar; menü ve adres çubuğu aynı listeyi kullanır.
+export function allowedPages(role: Role): PageName[] {
+  return pages
+    .map(([id]) => id)
+    .filter((id) =>
+      role === 'systemadmin'
+        ? ['companies', 'profile'].includes(id)
+        : role === 'employer'
+          ? !['definitions', 'users', 'companies', 'history'].includes(id)
+          : id !== 'companies',
+    );
+}
+export const pageSlug = (page: PageName) =>
+  pages.find(([id]) => id === page)![4];
+export const pageFromSlug = (slug: string) =>
+  pages.find(([, , , , path]) => path === slug)?.[0];
 export default function Workspace({
   page,
   onPage,
@@ -45,13 +63,7 @@ export default function Workspace({
 }) {
   const auth = useAuth();
   const role = auth.user!.role;
-  const allowed = pages.filter(([id]) =>
-    role === 'systemadmin'
-      ? ['companies', 'profile'].includes(id)
-      : role === 'employer'
-        ? !['definitions', 'users', 'companies', 'history'].includes(id)
-        : id !== 'companies',
-  );
+  const allowed = pages.filter(([id]) => allowedPages(role).includes(id));
   const roleLabel = {
     systemadmin: 'Sistem yöneticisi',
     companyadmin: 'Şirket yöneticisi',
@@ -72,15 +84,22 @@ export default function Workspace({
         </div>
         <p className="sidebar-caption">ÜRETİM YÖNETİM PLATFORMU</p>
         <nav aria-label="Ana menü">
-          {allowed.map(([id, label, Icon]) => (
+          {allowed.map(([id, label, short, Icon]) => (
             <button
               key={id}
-              className={page === id ? 'selected' : ''}
+              className={
+                (page === id ? 'selected ' : '') +
+                (id === 'profile' ? 'mobile-hidden' : '')
+              }
               aria-current={page === id ? 'page' : undefined}
+              aria-label={label}
               onClick={() => onPage(id)}
             >
               <Icon size={19} />
-              {label}
+              <span className="nav-long">{label}</span>
+              <span className="nav-short" aria-hidden="true">
+                {short}
+              </span>
             </button>
           ))}
         </nav>
@@ -100,8 +119,8 @@ export default function Workspace({
       <main className="workspace-main">
         <header className="workspace-top">
           <div>
-            <strong>{pages.find(([id]) => id === page)?.[1]}</strong>
-            <small>{auth.company?.name ?? 'Sistem Yönetimi'}</small>
+            <strong>{auth.company?.name ?? 'Sistem Yönetimi'}</strong>
+            <small>{roleLabel}</small>
           </div>
           <button onClick={() => onPage('profile')}>
             <span className="avatar">{auth.user!.name.slice(0, 1)}</span>

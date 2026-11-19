@@ -12,7 +12,7 @@ import {
 } from '../components/ui';
 import { api, download, query } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { allChoices, catalogs } from '../lib/catalog';
+import { allChoices, catalogs, slotLabel } from '../lib/catalog';
 import { useAction, useResource } from '../lib/hooks';
 import { dayOffset, today, number } from '../lib/dates';
 import type { GroupBy, GroupReport } from '../lib/types';
@@ -28,6 +28,13 @@ export default function ReportsPage() {
     (signal) => allChoices(signal, admin),
     [admin],
   );
+  const activeFilters = catalogs.filter((c) => filters[c.field]).length;
+  const groupNames: Record<GroupBy, string> = {
+    product: 'Ürün',
+    productionLine: 'Bant',
+    worker: 'İşçi',
+    operation: 'Operasyon',
+  };
   const parameters = { dateFrom: from, dateTo: to, groupBy, ...filters };
   const resource = useResource(
     (signal) =>
@@ -54,8 +61,8 @@ export default function ReportsPage() {
   return (
     <>
       <PageTitle
-        title="Üretim Raporları"
-        subtitle="Bant, işçi, ürün ve operasyon bazında üretimi inceleyin; sonuçları dışa aktarın."
+        title="Raporlar"
+        subtitle="Seçtiğiniz tarihlerde kim, hangi bantta, ne kadar üretti?"
         action={
           <button
             className="primary"
@@ -104,7 +111,7 @@ export default function ReportsPage() {
             }}
           />
           <SelectField
-            label="Rapor türü"
+            label="Neye göre?"
             value={groupBy}
             onChange={(e) => {
               setGroupBy(e.target.value as GroupBy);
@@ -117,35 +124,41 @@ export default function ReportsPage() {
             <option value="operation">Operasyonlara göre</option>
           </SelectField>
         </div>
-        <Resource {...references}>
-          <div className="form-grid">
-            {catalogs.map((c) => (
-              <SelectField
-                key={c.kind}
-                label={c.singular + ' filtresi'}
-                value={filters[c.field] ?? ''}
-                onChange={(e) => {
-                  setFilters({ ...filters, [c.field]: e.target.value });
-                  setPage(1);
-                }}
-              >
-                <option value="">Tümü</option>
-                {references.data?.[c.kind].map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                    {!row.isActive ? ' (pasif)' : ''}
-                  </option>
-                ))}
-              </SelectField>
-            ))}
-          </div>
-        </Resource>
+        <details className="more-filters">
+          <summary>
+            Daha fazla filtre
+            {activeFilters ? ` (${activeFilters} seçili)` : ''}
+          </summary>
+          <Resource {...references}>
+            <div className="form-grid">
+              {catalogs.map((c) => (
+                <SelectField
+                  key={c.kind}
+                  label={c.singular}
+                  value={filters[c.field] ?? ''}
+                  onChange={(e) => {
+                    setFilters({ ...filters, [c.field]: e.target.value });
+                    setPage(1);
+                  }}
+                >
+                  <option value="">Tümü</option>
+                  {references.data?.[c.kind].map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.startTime ? slotLabel(row) : row.name}
+                      {!row.isActive ? ' (pasif)' : ''}
+                    </option>
+                  ))}
+                </SelectField>
+              ))}
+            </div>
+          </Resource>
+        </details>
         <p className="hint">
-          En fazla 366 günlük aralık. CSV, seçilen filtrelerdeki tüm grupları
-          içerir (en fazla 10.000 grup).
+          En fazla 1 yıllık aralık seçilebilir. CSV dosyası Excel&apos;de
+          açılabilir.
         </p>
       </Panel>
-      <Panel title="Rapor sonuçları">
+      <Panel title={`${groupNames[groupBy]} bazında sonuçlar`}>
         <Resource {...resource}>
           {resource.data && (
             <>
@@ -153,56 +166,73 @@ export default function ReportsPage() {
                 (r) => r.completionCoverage === 'partial',
               ) && (
                 <div className="notice warning" role="status">
-                  Görüntülenen gruplarda son operasyon bilgisi eksik kayıtlar
-                  var. Bitmiş ürün adetleri kısmi olabilir.
+                  Bazı ürünlerde &ldquo;bitmiş sayıldığı işlem&rdquo;
+                  seçilmemiş; ⚠ işaretli satırlarda bitmiş ürün adedi eksik
+                  olabilir. Ürünü Üretim Tanımları &gt; Ürünler bölümünden
+                  düzenleyin.
                 </div>
               )}
               {!resource.data.items.length ? (
                 <Empty>Seçilen aralık ve filtrelerde kayıt bulunamadı.</Empty>
               ) : (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Ad</th>
-                        <th>Kayıt</th>
-                        <th>İşlem adedi</th>
-                        <th>Bitmiş ürün adedi</th>
-                        <th>Hesaplama kapsamı</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {resource.data.items.map((row) => (
-                        <tr key={row.id}>
-                          <td>
-                            <strong>{row.name}</strong>
-                          </td>
-                          <td>{number(row.recordCount)}</td>
-                          <td className="numeric">
-                            {number(row.operationQuantity)}
-                          </td>
-                          <td className="numeric">
-                            {number(row.finishedQuantity)}
-                          </td>
-                          <td>
-                            {row.completionCoverage === 'partial' ? (
-                              <>
-                                <span className="badge amber">Kısmi</span>
-                                <small>
-                                  {row.unclassifiedRecordCount} eksik kayıt ·{' '}
-                                  {number(row.unclassifiedOperationQuantity)}{' '}
-                                  işlem
-                                </small>
-                              </>
-                            ) : (
-                              <span className="badge green">Tam</span>
-                            )}
-                          </td>
+                <>
+                  <figure
+                    className="report-chart"
+                    aria-label={`${groupNames[groupBy]} bazında işlem adedi grafiği`}
+                  >
+                    {resource.data.items.slice(0, 10).map((row) => (
+                      <div className="bar-row" key={row.id}>
+                        <div>
+                          <strong>{row.name}</strong>
+                          <span>{number(row.operationQuantity)} işlem</span>
+                        </div>
+                        <div className="bar-track">
+                          <i
+                            style={{
+                              width: `${(row.operationQuantity / Math.max(1, ...resource.data!.items.map((r) => r.operationQuantity))) * 100}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </figure>
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Ad</th>
+                          <th>Kayıt</th>
+                          <th>İşlem adedi</th>
+                          <th>Bitmiş ürün adedi</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody>
+                        {resource.data.items.map((row) => (
+                          <tr key={row.id}>
+                            <td>
+                              <strong>{row.name}</strong>
+                            </td>
+                            <td>{number(row.recordCount)}</td>
+                            <td className="numeric">
+                              {number(row.operationQuantity)}
+                            </td>
+                            <td className="numeric">
+                              {number(row.finishedQuantity)}
+                              {row.completionCoverage === 'partial' && (
+                                <span
+                                  className="badge amber"
+                                  title={`${row.unclassifiedRecordCount} kayıtta bitiş işlemi bilinmiyor`}
+                                >
+                                  ⚠ eksik
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
               <Pager
                 page={page}
@@ -210,9 +240,8 @@ export default function ReportsPage() {
                 onPage={setPage}
               />
               <p className="hint">
-                Tanım adları günceldir. Bitmiş adet hesabı kayıt anındaki son
-                operasyona dayanır; farklı operasyonların işlem adetleri bitmiş
-                ürün diye toplanmaz.
+                İşlem adedi: o işin yapıldığı toplam adet. Bitmiş ürün adedi:
+                ürünün son işleminden (ör. Paketleme) çıkan adet.
               </p>
             </>
           )}

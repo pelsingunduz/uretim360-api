@@ -13,7 +13,8 @@ import {
 } from '../components/ui';
 import { api, query } from '../lib/api';
 import { useAction, useResource } from '../lib/hooks';
-import type { Page, User } from '../lib/types';
+import type { CreatedUser, Page, User } from '../lib/types';
+import InviteFields, { inviteMessage } from '../components/InviteFields';
 export default function UsersPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -32,12 +33,14 @@ export default function UsersPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [invite, setInvite] = useState(true);
   function open(mode: NonNullable<typeof dialog>['mode'], user?: User) {
     action.setError('');
     setDialog({ mode, user });
     setName(user?.name ?? '');
     setEmail(user?.email ?? '');
     setPassword('');
+    setInvite(true);
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -47,20 +50,29 @@ export default function UsersPage() {
         dialog.mode === 'create'
           ? '/company/users'
           : `/company/users/${dialog.user!.id}`;
-      await api(dialog.mode === 'status' ? target + '/status' : target, {
-        method: dialog.mode === 'create' ? 'POST' : 'PATCH',
-        body:
-          dialog.mode === 'status'
-            ? { isActive: !dialog.user!.isActive }
-            : {
-                name,
-                email,
-                ...(dialog.mode === 'create' ? { password } : {}),
-              },
-      });
+      const result = await api<CreatedUser>(
+        dialog.mode === 'status' ? target + '/status' : target,
+        {
+          method: dialog.mode === 'create' ? 'POST' : 'PATCH',
+          body:
+            dialog.mode === 'status'
+              ? { isActive: !dialog.user!.isActive }
+              : {
+                  name,
+                  email,
+                  ...(dialog.mode === 'create' && !invite ? { password } : {}),
+                },
+        },
+      );
       setDialog(null);
       setPassword('');
-      action.setMessage('Kullanıcı bilgileri kaydedildi.');
+      action.setMessage(
+        dialog.mode === 'create'
+          ? inviteMessage(result, 'Çalışan hesabı')
+          : dialog.mode === 'status'
+            ? `${dialog.user!.name} ${dialog.user!.isActive ? 'pasifleştirildi; artık giriş yapamaz' : 'aktifleştirildi'}.`
+            : `${name} bilgileri güncellendi.`,
+      );
       resource.reload();
     });
   }
@@ -190,15 +202,11 @@ export default function UsersPage() {
                     onChange={(e) => setEmail(e.target.value)}
                   />
                   {dialog.mode === 'create' && (
-                    <Field
-                      label="İlk şifre"
-                      type="password"
-                      required
-                      minLength={12}
-                      maxLength={128}
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                    <InviteFields
+                      invite={invite}
+                      onInvite={setInvite}
+                      password={password}
+                      onPassword={setPassword}
                     />
                   )}
                 </>
@@ -208,7 +216,17 @@ export default function UsersPage() {
                   Vazgeç
                 </button>
                 <button className="primary">
-                  {action.busy ? 'Kaydediliyor…' : 'Kaydet'}
+                  {action.busy
+                    ? 'Kaydediliyor…'
+                    : dialog.mode === 'create'
+                      ? invite
+                        ? 'Davet gönder'
+                        : 'Hesabı oluştur'
+                      : dialog.mode === 'status'
+                        ? dialog.user!.isActive
+                          ? 'Pasifleştir'
+                          : 'Aktifleştir'
+                        : 'Kaydet'}
                 </button>
               </div>
             </fieldset>

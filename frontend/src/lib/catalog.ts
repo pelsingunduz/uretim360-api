@@ -58,3 +58,23 @@ export async function allChoices(
   );
   return Object.fromEntries(entries) as Definitions;
 }
+// Saat aralığını tek seferde yaz: adı zaten saatleri içeriyorsa tekrar etme.
+export function slotLabel(
+  slot: Pick<Definition, 'name' | 'startTime' | 'endTime'>,
+) {
+  if (!slot.startTime || !slot.endTime) return slot.name;
+  const range = `${slot.startTime}–${slot.endTime}`;
+  const plain = slot.name.replace(/\s/g, '').replace(/[–-]/g, '-');
+  return plain === `${slot.startTime}-${slot.endTime}`
+    ? range
+    : `${slot.name} (${range})`;
+}
+// Şu anki saati kapsayan saat aralığı (gece yarısını geçen aralıklar dahil).
+export function currentSlot(slots: Definition[], time: string) {
+  return slots.find((slot) => {
+    if (!slot.startTime || !slot.endTime) return false;
+    return slot.startTime <= slot.endTime
+      ? time >= slot.startTime && time < slot.endTime
+      : time >= slot.startTime || time < slot.endTime;
+  });
+}

@@ -842,3 +842,216 @@ tbody tr:hover {
   justify-content: flex-start;
   margin-top: 10px;
 }
+
+/* ---- Kullanım kolaylığı iyileştirmeleri ---- */
+button.danger {
+  background: #c73f3f;
+  border: 0;
+  color: #fff;
+}
+button.danger:hover:not(:disabled) {
+  background: #ad3232;
+}
+input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #2679ec;
+}
+.page-intro .page-eyebrow {
+  display: none;
+}
+/* Üretim Kaydı: "Yeni giriş / Tüm kayıtlar" sekmeleri */
+.view-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 18px;
+  border-radius: 12px;
+  background: #eaf1fb;
+}
+.view-tabs button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.view-tabs button.selected {
+  background: #fff;
+  color: #1557c0;
+  box-shadow: 0 2px 6px #1a3b7014;
+}
+.quantity-input {
+  font-size: 20px;
+  font-weight: 700;
+}
+.form-actions button.wide {
+  min-width: 200px;
+  justify-content: center;
+  padding: 12px 20px;
+  font-size: 15px;
+}
+/* "Daha fazla filtre" açılır bölümü */
+.more-filters {
+  margin: 4px 0 16px;
+}
+.more-filters > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f5fbf;
+  padding: 6px 0;
+}
+.more-filters[open] > summary {
+  margin-bottom: 8px;
+}
+/* "Bugün girdiklerim" listesi */
+.entry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.entry-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 2px;
+  border-bottom: 1px solid #edf2f8;
+}
+.entry-list li:last-child {
+  border-bottom: 0;
+}
+.entry-list strong,
+.entry-list small {
+  display: block;
+}
+.entry-list small {
+  color: #6c7f99;
+  margin-top: 2px;
+}
+.entry-quantity {
+  font-size: 20px;
+  font-weight: 800;
+  color: #1d3f78;
+  white-space: nowrap;
+}
+.delete-summary {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #f6f8fc;
+  color: #34465f;
+}
+.big-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  padding: 18px 24px;
+  margin: 0 0 20px;
+  font-size: 18px;
+  border-radius: 14px;
+}
+.admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.admin-list strong,
+.admin-list small {
+  display: block;
+}
+.choice-group {
+  border: 0;
+  padding: 0;
+  margin: 6px 0 4px;
+  display: grid;
+  gap: 8px;
+}
+.choice-group legend {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.report-chart {
+  margin: 0 0 18px;
+}
+.numeric .badge {
+  margin-left: 8px;
+}
+.nav-short {
+  display: none;
+}
+
+/* Telefon: tek sütunlu form ve altta sabit menü çubuğu */
+@media (max-width: 760px) {
+  .production-fields,
+  .page-body .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .page-body select,
+  .page-body input {
+    font-size: 16px;
+    min-height: 46px;
+  }
+  .page-body .quantity-input {
+    font-size: 22px;
+  }
+  .form-actions button.wide,
+  .form-actions button.primary {
+    width: 100%;
+    justify-content: center;
+  }
+  .view-tabs {
+    display: flex;
+  }
+  .view-tabs button {
+    flex: 1;
+    justify-content: center;
+  }
+  .workspace .workspace-sidebar nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    margin: 0;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    background: #fff;
+    border-top: 1px solid #e2ebf6;
+    box-shadow: 0 -4px 16px #11215f14;
+  }
+  .workspace .workspace-sidebar nav button {
+    flex: 1 0 52px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 54px;
+    padding: 6px 2px;
+    font-size: 10px;
+    line-height: 1.1;
+    white-space: nowrap;
+    border-radius: 10px;
+    box-shadow: none;
+  }
+  .workspace .workspace-sidebar nav button.mobile-hidden {
+    display: none;
+  }
+  .workspace .workspace-sidebar nav .nav-long {
+    display: none;
+  }
+  .workspace .workspace-sidebar nav .nav-short {
+    display: inline;
+  }
+  .page-body {
+    padding-bottom: 96px;
+  }
+}

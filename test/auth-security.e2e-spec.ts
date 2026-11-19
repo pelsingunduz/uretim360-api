@@ -25,6 +25,13 @@ integration('Auth security with PostgreSQL', () => {
   const sendPasswordReset = jest.fn(async (email: string, token: string) => {
     sentMail.push({ email, token });
   });
+  const invitations: Array<{ email: string; company: string; token: string }> =
+    [];
+  const sendInvitation = jest.fn(
+    async (email: string, _name: string, company: string, token: string) => {
+      invitations.push({ email, company, token });
+    },
+  );
   let app: INestApplication;
   let db: DataSource;
   let control: DataSource;
@@ -65,7 +72,7 @@ integration('Auth security with PostgreSQL', () => {
       ],
     })
       .overrideProvider(MailService)
-      .useValue({ sendPasswordReset })
+      .useValue({ sendPasswordReset, sendInvitation })
       .compile();
     db = module.get(DataSource);
     app = module.createNestApplication();
@@ -274,6 +281,45 @@ integration('Auth security with PostgreSQL', () => {
       .set(system())
       .send(dto)
       .expect(409);
+  });
+
+  it('creates accounts without a password by e-mailing a 72-hour set-password invitation', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/company/users')
+      .set({ Authorization: auth(adminToken) })
+      .send({ name: 'Invited Worker', email: 'invited@test.example' })
+      .expect(201);
+    expect(created.body.invitationSent).toBe(true);
+    const invitation = invitations.find(
+      (i) => i.email === 'invited@test.example',
+    )!;
+    expect(invitation.company).toBe(companyA.name);
+    // Davet edilen kişi şifre belirlemeden giriş yapamaz (şifre kimsenin bilmediği rastgele değer).
+    await login('invited@test.example').expect(401);
+    const reset = await db
+      .getRepository(PasswordReset)
+      .findOneByOrFail({ userId: created.body.id });
+    expect(reset.expiresAt.getTime() - Date.now()).toBeGreaterThan(
+      71 * 60 * 60 * 1000,
+    );
+    await request(app.getHttpServer())
+      .post('/auth/reset-password')
+      .send({ token: invitation.token, newPassword: password })
+      .expect(204);
+    await login('invited@test.example').expect(200);
+
+    const companies = await request(app.getHttpServer())
+      .get('/system/companies')
+      .set({ Authorization: auth(systemToken) })
+      .query({ search: companyA.name })
+      .expect(200);
+    const listed = companies.body.items.find(
+      (c: { id: number }) => c.id === companyA.id,
+    );
+    expect(listed.admins.map((a: { email: string }) => a.email)).toContain(
+      admin.email,
+    );
+    expect(listed.admins[0].passwordHash).toBeUndefined();
   });
 
   it('companyadmin manages own employers without role escalation or cross-tenant edits', async () => {

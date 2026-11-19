@@ -18,3 +18,19 @@ export const timestamp = (value: string | null) =>
   value
     ? new Date(value).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })
     : '—';
+// "2026-11-19" → "19.11.2026". Ekranda tarihler hep bu biçimde gösterilir.
+export function dateText(date: string) {
+  const [year, month, day] = date.split('-');
+  return year && month && day ? `${day}.${month}.${year}` : date;
+}
+// "2026-11-19" → "19.11" (grafik etiketleri gibi dar yerler için).
+export const shortDate = (date: string) => dateText(date).slice(0, 5);
+// İstanbul saatine göre şu anki saat ve dakika, "08:45" biçiminde.
+export function nowTime() {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Istanbul',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date());
+}

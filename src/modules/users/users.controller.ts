@@ -31,7 +31,11 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import type { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateProfileDto, UpdateUserDto } from './dto/update-user.dto';
-import { UserResponseDto, UsersPageDto } from './dto/user-response.dto';
+import {
+  UserResponseDto,
+  CreatedUserResponseDto,
+  UsersPageDto,
+} from './dto/user-response.dto';
 import { UserRole } from './enums/user-role.enum';
 import { UsersService } from './users.service';
 
@@ -47,7 +51,7 @@ export class UsersController {
   constructor(private readonly users: UsersService) {}
   @Post()
   @ApiOperation({ summary: 'Kendi şirketinde employer oluştur' })
-  @ApiCreatedResponse({ type: UserResponseDto })
+  @ApiCreatedResponse({ type: CreatedUserResponseDto })
   @ApiConflictResponse()
   @ApiNotFoundResponse()
   create(@CurrentCompanyId() companyId: number, @Body() dto: CreateUserDto) {

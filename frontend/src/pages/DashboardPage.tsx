@@ -20,7 +20,8 @@ import { api, query } from '../lib/api';
 import { useResource } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
 import { catalogs, choices } from '../lib/catalog';
-import { today, dayOffset, number } from '../lib/dates';
+import { today, dayOffset, number, shortDate } from '../lib/dates';
+import MyEntries from '../components/MyEntries';
 import type { Daily, DefinitionKind, GroupReport } from '../lib/types';
 // Yeni şirkette üretim girişi için gereken tanımların hangilerinin eksik olduğunu gösterir.
 function SetupChecklist({
@@ -72,7 +73,36 @@ function SetupChecklist({
     </Panel>
   );
 }
+// Çalışanın ana sayfası: büyük "Üretim ekle" düğmesi ve bugün girdikleri.
+function EmployeeHome({ onAdd }: { onAdd: () => void }) {
+  const { user } = useAuth();
+  return (
+    <>
+      <PageTitle
+        title={`Merhaba, ${user!.name.split(' ')[0]}`}
+        subtitle="Yaptığınız işi girmek için aşağıdaki düğmeye dokunun."
+      />
+      <button className="primary big-action" onClick={onAdd}>
+        <Plus size={22} /> Üretim ekle
+      </button>
+      <SetupChecklist onSetup={() => undefined} />
+      <MyEntries limit={20} />
+    </>
+  );
+}
 export default function DashboardPage({
+  onAdd,
+  onSetup,
+  employee = false,
+}: {
+  onAdd: () => void;
+  onSetup: (kind: DefinitionKind) => void;
+  employee?: boolean;
+}) {
+  if (employee) return <EmployeeHome onAdd={onAdd} />;
+  return <CompanyDashboard onAdd={onAdd} onSetup={onSetup} />;
+}
+function CompanyDashboard({
   onAdd,
   onSetup,
 }: {
@@ -191,7 +221,7 @@ export default function DashboardPage({
                           }}
                         />
                       </div>
-                      <span>{day.date.slice(5)}</span>
+                      <span>{shortDate(day.date)}</span>
                     </div>
                   ))}
                 </figure>

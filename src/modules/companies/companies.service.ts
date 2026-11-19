@@ -4,7 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
+import { UserRole } from '../users/enums/user-role.enum';
 import { ListQueryDto } from '../../common/dto/list-query.dto';
 import { PasswordReset } from '../auth/entities/password-reset.entity';
 import { Session } from '../auth/entities/session.entity';
@@ -41,8 +42,36 @@ export class CompaniesService {
       .skip((query.page - 1) * query.limit)
       .take(query.limit)
       .getManyAndCount();
+    // Sistem yöneticisi listede her şirketin yöneticilerini de görebilsin.
+    const admins = companies.length
+      ? await this.db.getRepository(User).find({
+          where: {
+            companyId: In(companies.map((c) => c.id)),
+            role: UserRole.COMPANY_ADMIN,
+          },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            isActive: true,
+            companyId: true,
+          },
+          order: { name: 'ASC' },
+        })
+      : [];
     return {
-      items: companies.map(companyResponse),
+      items: companies.map((company) =>
+        Object.assign(companyResponse(company), {
+          admins: admins
+            .filter((a) => a.companyId === company.id)
+            .map(({ id, name, email, isActive }) => ({
+              id,
+              name,
+              email,
+              isActive,
+            })),
+        }),
+      ),
       total,
       page: query.page,
       limit: query.limit,

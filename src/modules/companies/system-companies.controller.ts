@@ -24,7 +24,7 @@ import { StatusDto } from '../../common/dto/status.dto';
 import { IdPipe } from '../../common/pipes/id.pipe';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateUserDto } from '../users/dto/create-user.dto';
-import { UserResponseDto } from '../users/dto/user-response.dto';
+import { CreatedUserResponseDto } from '../users/dto/user-response.dto';
 import { UserRole } from '../users/enums/user-role.enum';
 import { UsersService } from '../users/users.service';
 import { CompaniesService } from './companies.service';
@@ -92,7 +92,7 @@ export class SystemCompaniesController {
   @ApiOperation({
     summary: 'Systemadmin: aktif şirket için companyadmin oluştur',
   })
-  @ApiCreatedResponse({ type: UserResponseDto })
+  @ApiCreatedResponse({ type: CreatedUserResponseDto })
   @ApiNotFoundResponse()
   @ApiConflictResponse()
   admin(

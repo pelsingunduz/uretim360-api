@@ -13,7 +13,8 @@ import {
 } from '../components/ui';
 import { api, query } from '../lib/api';
 import { useAction, useResource } from '../lib/hooks';
-import type { Company, Page } from '../lib/types';
+import type { Company, CreatedUser, Page } from '../lib/types';
+import InviteFields, { inviteMessage } from '../components/InviteFields';
 export default function CompaniesPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -33,23 +34,30 @@ export default function CompaniesPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [invite, setInvite] = useState(true);
   function open(mode: NonNullable<typeof dialog>['mode'], company?: Company) {
     action.setError('');
     setName(mode === 'edit' ? company!.name : '');
     setEmail('');
     setPassword('');
+    setInvite(true);
     setDialog({ mode, company });
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!dialog) return;
     await action.run(async () => {
-      if (dialog.mode === 'admin')
-        await api(`/system/companies/${dialog.company!.id}/admins`, {
-          method: 'POST',
-          body: { name, email, password },
-        });
-      else if (dialog.mode === 'status')
+      let message = '';
+      if (dialog.mode === 'admin') {
+        const created = await api<CreatedUser>(
+          `/system/companies/${dialog.company!.id}/admins`,
+          {
+            method: 'POST',
+            body: { name, email, ...(invite ? {} : { password }) },
+          },
+        );
+        message = inviteMessage(created, `${dialog.company!.name} yöneticisi`);
+      } else if (dialog.mode === 'status')
         await api(`/system/companies/${dialog.company!.id}/status`, {
           method: 'PATCH',
           body: { isActive: !dialog.company!.isActive },
@@ -66,7 +74,14 @@ export default function CompaniesPage() {
         );
       setDialog(null);
       setPassword('');
-      action.setMessage('Değişiklik kaydedildi.');
+      action.setMessage(
+        message ||
+          (dialog.mode === 'create'
+            ? `${name} şirketi oluşturuldu. Şimdi “Yönetici ekle” ile bir yönetici ekleyin.`
+            : dialog.mode === 'status'
+              ? `${dialog.company!.name} ${dialog.company!.isActive ? 'pasifleştirildi' : 'aktifleştirildi'}.`
+              : `Şirket adı “${name}” olarak güncellendi.`),
+      );
       resource.reload();
     });
   }
@@ -104,6 +119,7 @@ export default function CompaniesPage() {
                     <thead>
                       <tr>
                         <th>Şirket</th>
+                        <th>Yöneticiler</th>
                         <th>Durum</th>
                         <th>İşlemler</th>
                       </tr>
@@ -115,7 +131,23 @@ export default function CompaniesPage() {
                             <strong>
                               <Building2 size={15} /> {company.name}
                             </strong>
-                            <small>Şirket #{company.id}</small>
+                          </td>
+                          <td>
+                            {company.admins?.length ? (
+                              <ul className="admin-list">
+                                {company.admins.map((admin) => (
+                                  <li key={admin.id}>
+                                    <strong>{admin.name}</strong>
+                                    <small>
+                                      {admin.email}
+                                      {!admin.isActive ? ' · pasif' : ''}
+                                    </small>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <span className="badge amber">Yönetici yok</span>
+                            )}
                           </td>
                           <td>
                             <Badge active={company.isActive} />
@@ -204,19 +236,14 @@ export default function CompaniesPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
-                  <Field
-                    label="İlk şifre"
-                    type="password"
-                    required
-                    minLength={12}
-                    maxLength={128}
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                  <InviteFields
+                    invite={invite}
+                    onInvite={setInvite}
+                    password={password}
+                    onPassword={setPassword}
                   />
                   <p className="hint">
-                    En az 12 karakter. Hesap bu şirketin companyadmin rolüyle
-                    oluşturulur.
+                    Hesap bu şirketin yöneticisi olarak oluşturulur.
                   </p>
                 </>
               )}
@@ -225,7 +252,19 @@ export default function CompaniesPage() {
                   Vazgeç
                 </button>
                 <button className="primary">
-                  {action.busy ? 'Kaydediliyor…' : 'Onayla'}
+                  {action.busy
+                    ? 'Kaydediliyor…'
+                    : dialog.mode === 'admin'
+                      ? invite
+                        ? 'Yöneticiyi davet et'
+                        : 'Yöneticiyi ekle'
+                      : dialog.mode === 'status'
+                        ? dialog.company!.isActive
+                          ? 'Pasifleştir'
+                          : 'Aktifleştir'
+                        : dialog.mode === 'create'
+                          ? 'Şirketi oluştur'
+                          : 'Kaydet'}
                 </button>
               </div>
             </fieldset>

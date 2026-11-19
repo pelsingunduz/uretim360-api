@@ -6,7 +6,8 @@ import nodemailer from 'nodemailer';
 @Injectable()
 export class MailService {
   constructor(private readonly config: ConfigService) {}
-  async sendPasswordReset(email: string, token: string): Promise<void> {
+  // Şifre yenileme ve davet e-postaları aynı "şifre belirle" ekranını açar.
+  private passwordUrl(token: string): string {
     const baseUrl =
       this.config.get<string>('APP_URL') || 'http://localhost:3000';
     const webUrl = this.config.get<string>('WEB_URL');
@@ -15,10 +16,26 @@ export class MailService {
       : new URL('/auth/reset-password', baseUrl);
     if (webUrl) url.hash = `reset=${token}`;
     else url.searchParams.set('token', token);
+    return url.toString();
+  }
+  async sendInvitation(
+    email: string,
+    name: string,
+    companyName: string,
+    token: string,
+  ): Promise<void> {
+    await this.send({
+      to: email,
+      subject: `Üretim360 hesabınız hazır — ${companyName}`,
+      text: `Merhaba ${name},\n\n${companyName} için Üretim360 hesabınız oluşturuldu.\nŞifrenizi belirleyip giriş yapmak için bağlantıyı açın:\n${this.passwordUrl(token)}\n\nBağlantı 72 saat geçerlidir ve tek kullanımlıktır. Süresi dolarsa giriş ekranındaki "Şifremi unuttum" bağlantısını kullanabilirsiniz.\nGiriş e-postanız: ${email}`,
+    });
+  }
+  async sendPasswordReset(email: string, token: string): Promise<void> {
+    const url = this.passwordUrl(token);
     await this.send({
       to: email,
       subject: 'Üretim360 şifre yenileme',
-      text: `Şifrenizi yenilemek için bağlantıyı açın:\n${url.toString()}\n\nBağlantı 15 dakika geçerlidir ve tek kullanımlıktır.\nSwagger ile denemek için kod:\n${token}\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.`,
+      text: `Şifrenizi yenilemek için bağlantıyı açın:\n${url}\n\nBağlantı 15 dakika geçerlidir ve tek kullanımlıktır.\nSwagger ile denemek için kod:\n${token}\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.`,
     });
   }
   async sendDailyReport(

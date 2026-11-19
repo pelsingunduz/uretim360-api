@@ -18,8 +18,10 @@ import { useAction, useResource } from '../lib/hooks';
 import type { Definition, DefinitionKind, Page } from '../lib/types';
 export default function DefinitionsPage({
   initialKind = 'production-lines',
+  onKind,
 }: {
   initialKind?: DefinitionKind;
+  onKind?: (kind: DefinitionKind) => void;
 }) {
   const [kind, setKind] = useState<DefinitionKind>(initialKind);
   const [page, setPage] = useState(1);
@@ -108,7 +110,9 @@ export default function DefinitionsPage({
         { method: editor === 'new' ? 'POST' : 'PATCH', body },
       );
       setEditor(null);
-      action.setMessage('Tanım kaydedildi.');
+      action.setMessage(
+        `${title.singular} ${editor === 'new' ? 'eklendi' : 'güncellendi'}: ${draft.name}.`,
+      );
       resource.reload();
     });
   }
@@ -120,7 +124,9 @@ export default function DefinitionsPage({
         body: { isActive: !status.isActive },
       });
       setStatus(null);
-      action.setMessage('Tanım durumu güncellendi.');
+      action.setMessage(
+        `${status.name} ${status.isActive ? 'pasifleştirildi' : 'aktifleştirildi'}.`,
+      );
       resource.reload();
     });
   }
@@ -139,6 +145,7 @@ export default function DefinitionsPage({
             key={c.kind}
             onClick={() => {
               setKind(c.kind);
+              onKind?.(c.kind);
               setPage(1);
               setSearch('');
               action.setMessage('');
@@ -205,8 +212,8 @@ export default function DefinitionsPage({
                                 {item.code || 'Kodsuz'}
                                 <small>
                                   {item.finalOperationId
-                                    ? `Son operasyon: ${operations.data?.find((operation) => operation.id === item.finalOperationId)?.name ?? 'Pasif operasyon'}`
-                                    : 'Son operasyon seçilmemiş'}
+                                    ? `Bitmiş sayıldığı işlem: ${operations.data?.find((operation) => operation.id === item.finalOperationId)?.name ?? 'Pasif operasyon'}`
+                                    : '⚠ Bitiş işlemi seçilmemiş (raporda bitmiş adet 0)'}
                                 </small>
                               </>
                             ) : null}
@@ -271,13 +278,13 @@ export default function DefinitionsPage({
                   {input('colorCode', 'Renk kodu', 'text', false, 60)}
                   <Resource {...operations}>
                     <SelectField
-                      label="Son operasyon"
+                      label="Ürün hangi işlemden sonra bitmiş sayılır?"
                       value={draft.finalOperationId ?? ''}
                       onChange={(e) =>
                         setDraft({ ...draft, finalOperationId: e.target.value })
                       }
                     >
-                      <option value="">Seçilmedi</option>
+                      <option value="">Seçin (ör. Paketleme)</option>
                       {draft.finalOperationId &&
                         !operations.data?.some(
                           (o) => o.id === Number(draft.finalOperationId),
@@ -293,10 +300,18 @@ export default function DefinitionsPage({
                       ))}
                     </SelectField>
                   </Resource>
-                  <p className="hint">
-                    Bitmiş ürün adedi bu operasyondan hesaplanır. Değişiklik
-                    eski kayıtların hesabını değiştirmez.
-                  </p>
+                  {draft.finalOperationId ? (
+                    <p className="hint">
+                      Raporlardaki &ldquo;bitmiş ürün&rdquo; adedi bu işlemin
+                      adetlerinden hesaplanır. Değişiklik eski kayıtları
+                      etkilemez.
+                    </p>
+                  ) : (
+                    <div className="notice warning">
+                      Seçilmezse bu ürün için raporlarda bitmiş ürün adedi 0
+                      görünür. Genellikle son işlem (ör. Paketleme) seçilir.
+                    </div>
+                  )}
                 </>
               )}
               <div className="form-actions">
@@ -339,7 +354,7 @@ export default function DefinitionsPage({
               disabled={action.busy}
               onClick={() => void toggle()}
             >
-              Onayla
+              {status.isActive ? 'Pasifleştir' : 'Aktifleştir'}
             </button>
           </div>
         </Modal>

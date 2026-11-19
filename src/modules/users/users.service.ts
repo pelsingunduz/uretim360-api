@@ -6,7 +6,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { randomBytes } from 'node:crypto';
 import { DataSource, Repository } from 'typeorm';
+import { Logger } from '@nestjs/common';
+import { hashToken } from '../../common/security/token';
+import { MailService } from '../mail/mail.service';
 import { ListQueryDto } from '../../common/dto/list-query.dto';
 import { hashPassword } from '../../common/security/password';
 import { PasswordReset } from '../auth/entities/password-reset.entity';
@@ -14,7 +18,10 @@ import { Session } from '../auth/entities/session.entity';
 import { Company } from '../companies/entities/company.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { UserResponseDto } from './dto/user-response.dto';
+import {
+  CreatedUserResponseDto,
+  UserResponseDto,
+} from './dto/user-response.dto';
 import { User } from './entities/user.entity';
 import { UserRole } from './enums/user-role.enum';
 
@@ -30,45 +37,76 @@ export function userResponse(user: User): UserResponseDto {
     updatedAt: user.updatedAt,
   };
 }
+// Davet bağlantısı, şifre yenileme bağlantısından uzun süre geçerlidir (72 saat).
+const INVITATION_TTL_MS = 72 * 60 * 60 * 1000;
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
   constructor(
     private readonly db: DataSource,
     @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly mail: MailService,
   ) {}
 
   async create(
     companyId: number,
     role: UserRole.COMPANY_ADMIN | UserRole.EMPLOYER,
     dto: CreateUserDto,
-  ) {
+  ): Promise<CreatedUserResponseDto> {
     this.requireCompany(companyId);
-    const passwordHash = await hashPassword(dto.password);
+    // Şifre verilmezse kimsenin bilmediği rastgele bir şifre konur ve kullanıcıya
+    // kendi şifresini belirleyeceği tek kullanımlık bir davet bağlantısı gönderilir.
+    const invitationToken = dto.password
+      ? null
+      : randomBytes(32).toString('hex');
+    const passwordHash = await hashPassword(
+      dto.password ?? randomBytes(32).toString('hex'),
+    );
+    let created: { user: UserResponseDto; companyName: string };
     try {
-      return await this.db.transaction(async (manager) => {
-        const company = await manager
-          .getRepository(Company)
-          .findOne({
-            where: { id: companyId, isActive: true },
-            lock: { mode: 'pessimistic_read' },
-          });
+      created = await this.db.transaction(async (manager) => {
+        const company = await manager.getRepository(Company).findOne({
+          where: { id: companyId, isActive: true },
+          lock: { mode: 'pessimistic_read' },
+        });
         if (!company) throw new NotFoundException('Aktif şirket bulunamadı.');
         const users = manager.getRepository(User);
-        return userResponse(
-          await users.save(
-            users.create({
-              name: dto.name,
-              email: dto.email,
-              passwordHash,
-              companyId,
-              role,
-            }),
-          ),
+        const user = await users.save(
+          users.create({
+            name: dto.name,
+            email: dto.email,
+            passwordHash,
+            companyId,
+            role,
+          }),
         );
+        if (invitationToken)
+          await manager.getRepository(PasswordReset).save({
+            userId: user.id,
+            tokenHash: hashToken(invitationToken),
+            expiresAt: new Date(Date.now() + INVITATION_TTL_MS),
+          });
+        return { user: userResponse(user), companyName: company.name };
       });
     } catch (error) {
       this.rethrowConflict(error);
     }
+    if (!invitationToken) return created.user;
+    let invitationSent = true;
+    try {
+      await this.mail.sendInvitation(
+        created.user.email,
+        created.user.name,
+        created.companyName,
+        invitationToken,
+      );
+    } catch {
+      invitationSent = false;
+      this.logger.error(
+        'Davet e-postası gönderilemedi. SMTP bağlantısını kontrol edin; kullanıcı "Şifremi unuttum" ile şifre belirleyebilir.',
+      );
+    }
+    return Object.assign(created.user, { invitationSent });
   }
 
   async list(companyId: number, query: ListQueryDto) {
@@ -110,12 +148,10 @@ export class UsersService {
       throw new BadRequestException('Güncellenecek alan yok.');
     try {
       return await this.db.transaction(async (manager) => {
-        const company = await manager
-          .getRepository(Company)
-          .findOne({
-            where: { id: companyId, isActive: true },
-            lock: { mode: 'pessimistic_read' },
-          });
+        const company = await manager.getRepository(Company).findOne({
+          where: { id: companyId, isActive: true },
+          lock: { mode: 'pessimistic_read' },
+        });
         if (!company) throw new NotFoundException('Aktif şirket bulunamadı.');
         const users = manager.getRepository(User);
         const user = await users.findOne({
@@ -139,12 +175,10 @@ export class UsersService {
   async setEmployerStatus(companyId: number, id: number, isActive: boolean) {
     this.requireCompany(companyId);
     return this.db.transaction(async (manager) => {
-      const company = await manager
-        .getRepository(Company)
-        .findOne({
-          where: { id: companyId, isActive: true },
-          lock: { mode: 'pessimistic_read' },
-        });
+      const company = await manager.getRepository(Company).findOne({
+        where: { id: companyId, isActive: true },
+        lock: { mode: 'pessimistic_read' },
+      });
       if (!company) throw new NotFoundException('Aktif şirket bulunamadı.');
       const users = manager.getRepository(User);
       const user = await users.findOne({

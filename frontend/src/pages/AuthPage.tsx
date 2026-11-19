@@ -46,10 +46,12 @@ export default function AuthPage() {
           anonymous: true,
         });
         history.replaceState(null, '', location.pathname);
-        auth.clear('Şifreniz yenilendi. Yeni şifrenizle giriş yapabilirsiniz.');
+        auth.clear(
+          'Şifreniz kaydedildi. Yeni şifrenizle giriş yapabilirsiniz.',
+        );
         changeMode('login');
         action.setMessage(
-          'Şifreniz yenilendi. Yeni şifrenizle giriş yapabilirsiniz.',
+          'Şifreniz kaydedildi. Yeni şifrenizle giriş yapabilirsiniz.',
         );
       }
     });
@@ -61,7 +63,7 @@ export default function AuthPage() {
           ? 'Giriş Yap'
           : mode === 'forgot'
             ? 'Şifremi Unuttum'
-            : 'Şifreyi Yenile'
+            : 'Şifrenizi Belirleyin'
       }
       subtitle="Üretim360 hesabınıza güvenle erişin."
     >
@@ -126,7 +128,7 @@ export default function AuthPage() {
                 ? 'Giriş Yap'
                 : mode === 'forgot'
                   ? 'Yenileme e-postası gönder'
-                  : 'Şifreyi yenile'}
+                  : 'Şifreyi kaydet'}
           </button>
         </fieldset>
       </form>
