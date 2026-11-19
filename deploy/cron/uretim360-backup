@@ -1,0 +1,6 @@
+# /etc/cron.d/uretim360-backup — her gece 02:30 UTC (Türkiye saatiyle 05:30) yedek alır.
+# Kurulum: cp deploy/cron/uretim360-backup /etc/cron.d/ && chmod 644 /etc/cron.d/uretim360-backup
+# Proje başka bir klasördeyse aşağıdaki yolu değiştirin.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+30 2 * * * root cd /root/uretim360-api && bash scripts/ops/backup-offsite.sh >> /var/log/uretim360-backup.log 2>&1

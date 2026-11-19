@@ -60,5 +60,6 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # Production secrets and database exports
 .env.production
+.env.backup
 /backups/
 *.dump

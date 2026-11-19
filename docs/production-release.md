@@ -77,12 +77,77 @@ bash scripts/ops/restore.sh backups/YEDEK.dump restore_check_20261023
 
 Yerel prova için her iki araç da `OPS_ENV_FILE=.env OPS_COMPOSE_FILE=compose.yaml` destekler. Bu ayar canlı varsayılanını değiştirmez.
 
-Sunucuda günlük yedek zamanlaması kur, sonuçları izle ve kopyaları başka bir depoya şifreli aktar. Aynı sunucudaki yedek disk kaybına karşı korumaz. Örnek saklama politikası 7 günlük + 4 haftalık; gerçek iş ihtiyacına göre belirlenmeli. Uygulama dosyası, `.env.production` ve Caddy ayarları da ayrıca güvenli yerde saklanmalı. Periyodik geri yükleme provası yapılmalı. Bu zamanlama/harici kopya henüz kurulmadı.
+Aynı sunucudaki yedek disk kaybına karşı korumaz. Bunun için aşağıdaki gece yedeği kurulur. Uygulama dosyası, `.env.production`, nginx/Caddy ayarları ve yedek şifre anahtarı da ayrıca güvenli yerde saklanmalı.
+
+## Otomatik ve sunucu dışı yedek
+
+`scripts/ops/backup-offsite.sh` her gece: veritabanı yedeğini alır (`backup.sh`), dosyayı [age](https://age-encryption.org) ile **açık anahtarla** şifreler, şifreli kopyaları rsync/SSH ile sunucu dışındaki depoya aynalar, eskileri temizler (şifreliler `BACKUP_KEEP_DAYS`, varsayılan 30 gün; şifresiz yerel kopyalar 3 gün) ve isteğe bağlı olarak healthchecks.io gibi bir izleme adresine başlangıç/başarı/hata bildirir. Şifre çözme anahtarı sunucuda durmaz: sunucu ele geçirilse bile eski yedekler okunamaz. Anahtar kaybolursa yedekler de açılamaz.
+
+### 1. Şifre anahtarını Mac'te üret (bir kez)
+
+```bash
+brew install age
+age-keygen -o ~/uretim360-yedek-anahtari.txt
+```
+
+Komut `Public key: age1...` satırını yazar; bu **açık** anahtar sunucuya konur. `~/uretim360-yedek-anahtari.txt` dosyasındaki `AGE-SECRET-KEY-...` satırı **özel** anahtardır: sunucuya koyma, Git'e ekleme; parola yöneticisine ve ayrı bir USB belleğe yedekle.
+
+### 2. Sunucu dışı depo (önerilen: Hetzner Storage Box)
+
+Hetzner konsolundan bir Storage Box (en küçük paket yeterli) al; ayarlarında **SSH desteği** ve **dış erişim** açık olsun, **otomatik anlık görüntüleri (snapshots)** etkinleştir. Anlık görüntüler, sunucu ele geçirilip yedekler silinse bile eski hallere dönmeyi sağlar. Storage Box da Almanya'dadır (KVKK notu sunucu ile aynı).
+
+Sunucuda Storage Box'a özel bir SSH anahtarı oluşturup kutuya tanıt (`uXXXXXX` yerine kutunun kullanıcı adı; bir kez kutu şifresini sorar):
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/storagebox -N "" -q
+printf 'Host uXXXXXX.your-storagebox.de\n  User uXXXXXX\n  Port 23\n  IdentityFile ~/.ssh/storagebox\n' >> ~/.ssh/config
+cat ~/.ssh/storagebox.pub | ssh uXXXXXX.your-storagebox.de install-ssh-key
+ssh uXXXXXX.your-storagebox.de mkdir -p uretim360
+```
+
+Son komut şifre sormadan çalışıyorsa bağlantı hazırdır.
+
+### 3. Sunucuda ayar, deneme ve zamanlama
+
+```bash
+cd ~/uretim360-api
+apt install -y age rsync
+cp .env.backup.example .env.backup && chmod 600 .env.backup
+nano .env.backup
+```
+
+`BACKUP_AGE_RECIPIENT` = 1. adımdaki `age1...` açık anahtar, `BACKUP_REMOTE=uXXXXXX@uXXXXXX.your-storagebox.de:uretim360`. İsteğe bağlı: healthchecks.io'da günlük bir kontrol (süre 1 gün, tolerans 2 saat) oluşturup adresini `HEALTHCHECK_URL` alanına yaz; yedek gelmezse e-posta atar.
+
+Elle bir kez dene; son satırda `Yedek tamam: ... .dump.age` görünmeli. Sonra gece zamanlamasını kur (02:30 UTC = 05:30 TSİ):
+
+```bash
+bash scripts/ops/backup-offsite.sh
+cp deploy/cron/uretim360-backup /etc/cron.d/uretim360-backup && chmod 644 /etc/cron.d/uretim360-backup
+```
+
+Sonuçlar `/var/log/uretim360-backup.log` dosyasına yazılır (`tail /var/log/uretim360-backup.log`). Başarısız gecede satır `YEDEK BAŞARISIZ` içerir ve izleme adresi hata bildirir.
+
+### 4. Geri yükleme provası (ayda bir)
+
+Mac'te şifreli yedeği indir, çöz ve sunucuya gönder; sunucuda ayrı deneme veritabanına yükleyip kontrol et. Canlı veritabanına dokunulmaz.
+
+```bash
+scp -P 23 'uXXXXXX@uXXXXXX.your-storagebox.de:uretim360/DOSYA.dump.age' .
+age -d -i ~/uretim360-yedek-anahtari.txt -o prova.dump DOSYA.dump.age
+scp prova.dump root@SUNUCU_IP:/root/uretim360-api/backups/
+```
+
+```bash
+cd ~/uretim360-api
+bash scripts/ops/restore.sh backups/prova.dump restore_check_$(date +%Y%m%d)
+```
+
+Şirket, kullanıcı ve üretim kaydı sayılarını canlı veritabanıyla karşılaştır; sonra deneme veritabanını ve `prova.dump` dosyasını sil. 19 Kasım 2026 yerel provası: şifreli yedek çözüldü, deneme veritabanında 4 şirket / 8 kullanıcı / 42 kayıt / 2.790 adet kaynakla aynı çıktı; yanlış anahtar dosyayı açamadı; uzak depoya ulaşılamayınca betik `YEDEK BAŞARISIZ` yazıp hata koduyla durdu.
 
 ## Canlı öncesi açık kalanlar
 
 - Sunucu, DNS, gerçek HTTPS ve gerçek SMTP testi.
-- Harici yedek deposu, otomatik zamanlama ve başarısızlık bildirimi.
+- Sunucu dışı depo (Storage Box) alınıp gece yedeğinin kurulması (bkz. "Otomatik ve sunucu dışı yedek"); araçlar hazır.
 - Domain üzerinden kabul kontrolü ve #77 canlı geçiş.
 
 İnternete yayın yapılmış değildir; geliştirme ortamı çalışmaya devam eder.
