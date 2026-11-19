@@ -27,7 +27,7 @@ export default function UsersPage() {
   );
   const action = useAction();
   const [dialog, setDialog] = useState<{
-    mode: 'create' | 'edit' | 'status';
+    mode: 'create' | 'edit' | 'status' | 'password';
     user?: User;
   } | null>(null);
   const [name, setName] = useState('');
@@ -46,6 +46,31 @@ export default function UsersPage() {
     event.preventDefault();
     if (!dialog) return;
     await action.run(async () => {
+      if (dialog.mode === 'password') {
+        const user = dialog.user!;
+        if (invite) {
+          const result = await api<{ sent: boolean; email: string }>(
+            `/company/users/${user.id}/password-link`,
+            { method: 'POST' },
+          );
+          action.setMessage(
+            result.sent
+              ? `${user.name} için şifre belirleme bağlantısı ${result.email} adresine gönderildi (24 saat geçerli).`
+              : `Bağlantı oluşturuldu ama e-posta gönderilemedi. ${user.name} için geçici şifre vermeyi deneyin.`,
+          );
+        } else {
+          await api(`/company/users/${user.id}/password`, {
+            method: 'PATCH',
+            body: { password },
+          });
+          action.setMessage(
+            `${user.name} için geçici şifre kaydedildi. Şifreyi kendisine iletin; girişten sonra Profil sayfasından değiştirebilir.`,
+          );
+        }
+        setDialog(null);
+        setPassword('');
+        return;
+      }
       const target =
         dialog.mode === 'create'
           ? '/company/users'
@@ -136,6 +161,13 @@ export default function UsersPage() {
                                 <button onClick={() => open('edit', user)}>
                                   Düzenle
                                 </button>
+                                {user.isActive && (
+                                  <button
+                                    onClick={() => open('password', user)}
+                                  >
+                                    Şifre
+                                  </button>
+                                )}
                                 <button onClick={() => open('status', user)}>
                                   {user.isActive
                                     ? 'Pasifleştir'
@@ -165,11 +197,13 @@ export default function UsersPage() {
       {dialog && (
         <Modal
           title={
-            dialog.mode === 'create'
-              ? 'Çalışan hesabı ekle'
-              : dialog.mode === 'edit'
-                ? 'Çalışanı düzenle'
-                : 'Hesap durumunu değiştir'
+            dialog.mode === 'password'
+              ? 'Şifre yardımı'
+              : dialog.mode === 'create'
+                ? 'Çalışan hesabı ekle'
+                : dialog.mode === 'edit'
+                  ? 'Çalışanı düzenle'
+                  : 'Hesap durumunu değiştir'
           }
           busy={action.busy}
           onClose={() => setDialog(null)}
@@ -177,7 +211,51 @@ export default function UsersPage() {
           <Notice error={action.error} />
           <form onSubmit={(e) => void submit(e)}>
             <fieldset disabled={action.busy}>
-              {dialog.mode === 'status' ? (
+              {dialog.mode === 'password' ? (
+                <>
+                  <p>
+                    <strong>{dialog.user!.name}</strong> şifresini unuttuysa
+                    yeni şifreyi nasıl belirlesin?
+                  </p>
+                  <fieldset className="choice-group">
+                    <label className="check">
+                      <input
+                        type="radio"
+                        name="password-help"
+                        checked={invite}
+                        onChange={() => setInvite(true)}
+                      />{' '}
+                      E-postasına şifre belirleme bağlantısı gönder (
+                      {dialog.user!.email})
+                    </label>
+                    <label className="check">
+                      <input
+                        type="radio"
+                        name="password-help"
+                        checked={!invite}
+                        onChange={() => setInvite(false)}
+                      />{' '}
+                      Geçici şifre vereceğim (e-postasına bakamıyorsa)
+                    </label>
+                    {!invite && (
+                      <Field
+                        label="Geçici şifre (en az 12 karakter)"
+                        type="text"
+                        required
+                        minLength={12}
+                        maxLength={128}
+                        autoComplete="off"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                    )}
+                  </fieldset>
+                  <p className="hint">
+                    Geçici şifre verilirse kişinin açık oturumları hemen
+                    kapanır; bağlantıda ise yeni şifreyi kaydettiğinde kapanır.
+                  </p>
+                </>
+              ) : dialog.mode === 'status' ? (
                 <p>
                   {dialog.user!.name}{' '}
                   {dialog.user!.isActive
@@ -218,15 +296,19 @@ export default function UsersPage() {
                 <button className="primary">
                   {action.busy
                     ? 'Kaydediliyor…'
-                    : dialog.mode === 'create'
+                    : dialog.mode === 'password'
                       ? invite
-                        ? 'Davet gönder'
-                        : 'Hesabı oluştur'
-                      : dialog.mode === 'status'
-                        ? dialog.user!.isActive
-                          ? 'Pasifleştir'
-                          : 'Aktifleştir'
-                        : 'Kaydet'}
+                        ? 'Bağlantıyı gönder'
+                        : 'Geçici şifreyi kaydet'
+                      : dialog.mode === 'create'
+                        ? invite
+                          ? 'Davet gönder'
+                          : 'Hesabı oluştur'
+                        : dialog.mode === 'status'
+                          ? dialog.user!.isActive
+                            ? 'Pasifleştir'
+                            : 'Aktifleştir'
+                          : 'Kaydet'}
                 </button>
               </div>
             </fieldset>

@@ -35,6 +35,23 @@ export default function CompaniesPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [invite, setInvite] = useState(true);
+  // Şirket yöneticisi şifresini unuttuysa ona 24 saat geçerli şifre belirleme bağlantısı gönder.
+  async function sendAdminLink(
+    company: Company,
+    admin: NonNullable<Company['admins']>[number],
+  ) {
+    await action.run(async () => {
+      const result = await api<{ sent: boolean; email: string }>(
+        `/system/companies/${company.id}/admins/${admin.id}/password-link`,
+        { method: 'POST' },
+      );
+      action.setMessage(
+        result.sent
+          ? `${admin.name} için şifre belirleme bağlantısı ${result.email} adresine gönderildi (24 saat geçerli).`
+          : `${admin.name} için bağlantı oluşturuldu ama e-posta gönderilemedi. SMTP ayarlarını kontrol edin.`,
+      );
+    });
+  }
   function open(mode: NonNullable<typeof dialog>['mode'], company?: Company) {
     action.setError('');
     setName(mode === 'edit' ? company!.name : '');
@@ -96,7 +113,7 @@ export default function CompaniesPage() {
           </button>
         }
       />
-      <Notice message={action.message} />
+      <Notice error={dialog ? '' : action.error} message={action.message} />
       <Panel>
         <Field
           label="Şirket ara"
@@ -142,6 +159,17 @@ export default function CompaniesPage() {
                                       {admin.email}
                                       {!admin.isActive ? ' · pasif' : ''}
                                     </small>
+                                    {admin.isActive && company.isActive && (
+                                      <button
+                                        className="link-button"
+                                        disabled={action.busy}
+                                        onClick={() =>
+                                          void sendAdminLink(company, admin)
+                                        }
+                                      >
+                                        Şifre bağlantısı gönder
+                                      </button>
+                                    )}
                                   </li>
                                 ))}
                               </ul>

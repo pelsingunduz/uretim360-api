@@ -14,6 +14,7 @@ import { ROLES_KEY } from '../decorators/roles.decorator';
 import { COMPANY_SCOPED_KEY } from '../decorators/company-scoped.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { Session } from '../entities/session.entity';
+import { extendedExpiry } from '../session-policy';
 import type { AuthenticatedRequest } from '../types/authenticated-request';
 
 @Injectable()
@@ -68,6 +69,10 @@ export class AuthGuard implements CanActivate {
       companyId: user.companyId,
     };
     request.sessionId = session.id;
+    // Kayan oturum: kullanıcı aktifken süre dolmasın (iş ortasında atılmasın).
+    const next = extendedExpiry(session);
+    if (next)
+      await this.sessions.update({ id: session.id }, { expiresAt: next });
 
     const targets = [context.getHandler(), context.getClass()];
     const roles = this.reflector.getAllAndOverride<UserRole[]>(

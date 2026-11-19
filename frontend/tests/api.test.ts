@@ -12,12 +12,22 @@ Object.defineProperty(globalThis, 'sessionStorage', {
     removeItem: (key: string) => storage.delete(key),
   },
 });
+const local = new Map<string, string>();
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: (key: string) => local.get(key) ?? null,
+    setItem: (key: string, value: string) => local.set(key, value),
+    removeItem: (key: string) => local.delete(key),
+  },
+});
 Object.defineProperty(globalThis, 'window', {
   configurable: true,
   value: events,
 });
 beforeEach(() => {
   storage.clear();
+  local.clear();
   globalThis.fetch = originalFetch;
 });
 after(() => {
@@ -125,4 +135,19 @@ void test('turns backend time-validation details into a usable Turkish form mess
       error.message.includes('Başlangıç saati 08:00') &&
       !error.message.includes('regular expression'),
   );
+});
+
+void test('remembered tokens survive in localStorage and logout clears both stores', () => {
+  setToken('tab-only');
+  assert.equal(storage.size, 1);
+  assert.equal(local.size, 0);
+  setToken('remembered', true);
+  assert.equal(storage.size, 0);
+  assert.equal(getToken(), 'remembered');
+  storage.clear();
+  // Yeni sekme: sessionStorage boş, kalıcı token yine okunur.
+  assert.equal(getToken(), 'remembered');
+  setToken(null);
+  assert.equal(getToken(), null);
+  assert.equal(local.size, 0);
 });

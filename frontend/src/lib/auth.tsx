@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, errorText, getToken, setToken } from './api';
+import { api, errorText, getToken, setToken, TOKEN_KEY } from './api';
 import type { Company, User } from './types';
 type AuthState = {
   user: User | null;
@@ -15,7 +15,7 @@ type AuthState = {
   notice: string;
   restore: () => Promise<void>;
   refresh: () => Promise<void>;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, remember?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   clear: (message?: string) => void;
 };
@@ -66,16 +66,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         'Oturumunuz sona erdi veya hesabınız pasifleştirildi. Lütfen yeniden giriş yapın.',
       );
     window.addEventListener('uretim360:session-expired', expired);
-    return () =>
+    // Başka sekmede çıkış yapılırsa (kalıcı oturum) bu sekme de girişe döner.
+    const synced = (event: StorageEvent) => {
+      if (event.key === TOKEN_KEY && !event.newValue && !getToken())
+        clear('Başka bir sekmede çıkış yapıldı.');
+    };
+    window.addEventListener('storage', synced);
+    return () => {
       window.removeEventListener('uretim360:session-expired', expired);
+      window.removeEventListener('storage', synced);
+    };
   }, []);
-  async function login(email: string, password: string) {
+  async function login(email: string, password: string, remember = false) {
     const session = await api<{ accessToken: string }>('/auth/login', {
       method: 'POST',
-      body: { email, password },
+      body: { email, password, rememberMe: remember },
       anonymous: true,
     });
-    setToken(session.accessToken);
+    setToken(session.accessToken, remember);
     setNotice('');
     await load();
   }

@@ -25,6 +25,12 @@ integration('Auth security with PostgreSQL', () => {
   const sendPasswordReset = jest.fn(async (email: string, token: string) => {
     sentMail.push({ email, token });
   });
+  const passwordLinks: Array<{ email: string; token: string }> = [];
+  const sendPasswordLink = jest.fn(
+    async (email: string, _name: string, _company: string, token: string) => {
+      passwordLinks.push({ email, token });
+    },
+  );
   const invitations: Array<{ email: string; company: string; token: string }> =
     [];
   const sendInvitation = jest.fn(
@@ -72,7 +78,7 @@ integration('Auth security with PostgreSQL', () => {
       ],
     })
       .overrideProvider(MailService)
-      .useValue({ sendPasswordReset, sendInvitation })
+      .useValue({ sendPasswordReset, sendInvitation, sendPasswordLink })
       .compile();
     db = module.get(DataSource);
     app = module.createNestApplication();
@@ -281,6 +287,119 @@ integration('Auth security with PostgreSQL', () => {
       .set(system())
       .send(dto)
       .expect(409);
+  });
+
+  it('remember-me sessions last 30 days and normal sessions 8 hours', async () => {
+    const normal = await login(admin.email).expect(200);
+    expect(normal.body.expiresIn).toBe(8 * 60 * 60);
+    const remembered = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: admin.email, password, rememberMe: true })
+      .expect(200);
+    expect(remembered.body.expiresIn).toBe(30 * 24 * 60 * 60);
+    const stored = await db
+      .getRepository(Session)
+      .findOneByOrFail({ tokenHash: hashToken(remembered.body.accessToken) });
+    expect(stored.persistent).toBe(true);
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: admin.email, password, rememberMe: 'yes' })
+      .expect(400);
+  });
+
+  it('active sessions slide forward instead of expiring mid-shift', async () => {
+    const token = (await login(admin.email).expect(200)).body.accessToken;
+    const sessions = db.getRepository(Session);
+    const session = await sessions.findOneByOrFail({
+      tokenHash: hashToken(token),
+    });
+    // Oturumun bitmesine 1 saat kalmış gibi yap; istek gelince 8 saate uzamalı.
+    await sessions.update(
+      { id: session.id },
+      { expiresAt: new Date(Date.now() + 60 * 60 * 1000) },
+    );
+    await me(token).expect(200);
+    const after = await sessions.findOneByOrFail({ id: session.id });
+    expect(after.expiresAt.getTime() - Date.now()).toBeGreaterThan(
+      7.9 * 60 * 60 * 1000,
+    );
+  });
+
+  it('admins can send a password link or set a temporary password for their own employees only', async () => {
+    const headers = { Authorization: auth(adminToken) };
+    const created = await request(app.getHttpServer())
+      .post('/company/users')
+      .set(headers)
+      .send({
+        name: 'Forgetful Worker',
+        email: 'forgetful@test.example',
+        password,
+      })
+      .expect(201);
+    const id = created.body.id as number;
+    const oldToken = (await login('forgetful@test.example').expect(200)).body
+      .accessToken;
+
+    const link = await request(app.getHttpServer())
+      .post(`/company/users/${id}/password-link`)
+      .set(headers)
+      .expect(200);
+    expect(link.body).toEqual({ sent: true, email: 'forgetful@test.example' });
+    const mailed = passwordLinks.find(
+      (l) => l.email === 'forgetful@test.example',
+    )!;
+    // Art arda gönderim engellenir.
+    await request(app.getHttpServer())
+      .post(`/company/users/${id}/password-link`)
+      .set(headers)
+      .expect(409);
+    // Başka şirketin hesabına ve yönetici hesabına dokunulamaz.
+    await request(app.getHttpServer())
+      .post(`/company/users/${other.id}/password-link`)
+      .set(headers)
+      .expect(404);
+    await request(app.getHttpServer())
+      .patch(`/company/users/${admin.id}/password`)
+      .set(headers)
+      .send({ password: 'Another-temp-pass-1' })
+      .expect(404);
+    await request(app.getHttpServer())
+      .patch(`/company/users/${id}/password`)
+      .set({ Authorization: auth(workerToken) })
+      .send({ password: 'Another-temp-pass-1' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .patch(`/company/users/${id}/password`)
+      .set(headers)
+      .send({ password: 'short' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .patch(`/company/users/${id}/password`)
+      .set(headers)
+      .send({ password: 'Temporary-pass-123' })
+      .expect(204);
+    // Eski oturum ve bekleyen bağlantı iptal edildi; geçici şifre çalışır.
+    await me(oldToken).expect(401);
+    await request(app.getHttpServer())
+      .post('/auth/reset-password')
+      .send({ token: mailed.token, newPassword: password })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'forgetful@test.example', password: 'Temporary-pass-123' })
+      .expect(200);
+
+    // Sistem yöneticisi şirket yöneticisine bağlantı gönderebilir; çalışana gönderemez.
+    await request(app.getHttpServer())
+      .post(`/system/companies/${companyA.id}/admins/${id}/password-link`)
+      .set({ Authorization: auth(systemToken) })
+      .expect(404);
+    const adminLink = await request(app.getHttpServer())
+      .post(`/system/companies/${companyA.id}/admins/${admin.id}/password-link`)
+      .set({ Authorization: auth(systemToken) })
+      .expect(200);
+    expect(adminLink.body.sent).toBe(true);
   });
 
   it('creates accounts without a password by e-mailing a 72-hour set-password invitation', async () => {

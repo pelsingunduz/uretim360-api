@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes } from 'node:crypto';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, MoreThan, Repository } from 'typeorm';
 import { Logger } from '@nestjs/common';
 import { hashToken } from '../../common/security/token';
 import { MailService } from '../mail/mail.service';
@@ -17,7 +17,7 @@ import { PasswordReset } from '../auth/entities/password-reset.entity';
 import { Session } from '../auth/entities/session.entity';
 import { Company } from '../companies/entities/company.entity';
 import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
+import { PasswordLinkResponseDto, UpdateUserDto } from './dto/update-user.dto';
 import {
   CreatedUserResponseDto,
   UserResponseDto,
@@ -39,6 +39,8 @@ export function userResponse(user: User): UserResponseDto {
 }
 // Davet bağlantısı, şifre yenileme bağlantısından uzun süre geçerlidir (72 saat).
 const INVITATION_TTL_MS = 72 * 60 * 60 * 1000;
+// Yöneticinin gönderdiği şifre bağlantısı 24 saat geçerlidir.
+const PASSWORD_LINK_TTL_MS = 24 * 60 * 60 * 1000;
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
@@ -192,6 +194,84 @@ export class UsersService {
         await manager.delete(PasswordReset, { userId: id });
       }
       return userResponse(await users.save(user));
+    });
+  }
+
+  // Yönetici, unutulan şifre için kişiye 24 saat geçerli şifre belirleme bağlantısı gönderir.
+  // companyId verilirse yalnızca o şirketteki, verilen roldeki hesap için çalışır.
+  async sendPasswordLink(
+    companyId: number,
+    id: number,
+    role: UserRole.COMPANY_ADMIN | UserRole.EMPLOYER,
+  ): Promise<PasswordLinkResponseDto> {
+    this.requireCompany(companyId);
+    const token = randomBytes(32).toString('hex');
+    const target = await this.db.transaction(async (manager) => {
+      const company = await manager.getRepository(Company).findOne({
+        where: { id: companyId, isActive: true },
+        lock: { mode: 'pessimistic_read' },
+      });
+      if (!company) throw new NotFoundException('Aktif şirket bulunamadı.');
+      const user = await manager.getRepository(User).findOne({
+        where: { id, companyId, role, isActive: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!user) throw new NotFoundException('Aktif hesap bulunamadı.');
+      const resets = manager.getRepository(PasswordReset);
+      if (
+        await resets.existsBy({
+          userId: user.id,
+          createdAt: MoreThan(new Date(Date.now() - 60000)),
+        })
+      )
+        throw new ConflictException(
+          'Bu kişiye az önce bağlantı gönderildi. Bir dakika sonra tekrar deneyin.',
+        );
+      await resets.delete({ userId: user.id });
+      await resets.save({
+        userId: user.id,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(Date.now() + PASSWORD_LINK_TTL_MS),
+      });
+      return { email: user.email, name: user.name, companyName: company.name };
+    });
+    try {
+      await this.mail.sendPasswordLink(
+        target.email,
+        target.name,
+        target.companyName,
+        token,
+      );
+      return { sent: true, email: target.email };
+    } catch {
+      this.logger.error(
+        'Şifre bağlantısı e-postası gönderilemedi. SMTP bağlantısını kontrol edin.',
+      );
+      return { sent: false, email: target.email };
+    }
+  }
+
+  // Yönetici çalışana geçici şifre verir (e-postasına bakamayan çalışanlar için).
+  // Çalışanın açık oturumları ve bekleyen şifre bağlantıları iptal edilir.
+  async setEmployerPassword(companyId: number, id: number, password: string) {
+    this.requireCompany(companyId);
+    const passwordHash = await hashPassword(password);
+    return this.db.transaction(async (manager) => {
+      const company = await manager.getRepository(Company).findOne({
+        where: { id: companyId, isActive: true },
+        lock: { mode: 'pessimistic_read' },
+      });
+      if (!company) throw new NotFoundException('Aktif şirket bulunamadı.');
+      const users = manager.getRepository(User);
+      const user = await users.findOne({
+        where: { id, companyId, role: UserRole.EMPLOYER },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!user) throw new NotFoundException('Çalışan hesabı bulunamadı.');
+      user.passwordHash = passwordHash;
+      await users.save(user);
+      await manager.delete(Session, { userId: id });
+      await manager.delete(PasswordReset, { userId: id });
     });
   }
 

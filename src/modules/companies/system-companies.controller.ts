@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -25,6 +27,7 @@ import { IdPipe } from '../../common/pipes/id.pipe';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { CreatedUserResponseDto } from '../users/dto/user-response.dto';
+import { PasswordLinkResponseDto } from '../users/dto/update-user.dto';
 import { UserRole } from '../users/enums/user-role.enum';
 import { UsersService } from '../users/users.service';
 import { CompaniesService } from './companies.service';
@@ -100,5 +103,21 @@ export class SystemCompaniesController {
     @Body() dto: CreateUserDto,
   ) {
     return this.users.create(companyId, UserRole.COMPANY_ADMIN, dto);
+  }
+
+  @Post(':companyId/admins/:userId/password-link')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Systemadmin: şirket yöneticisine 24 saat geçerli şifre belirleme bağlantısı gönder',
+  })
+  @ApiOkResponse({ type: PasswordLinkResponseDto })
+  @ApiNotFoundResponse()
+  @ApiConflictResponse()
+  adminPasswordLink(
+    @Param('companyId', IdPipe) companyId: number,
+    @Param('userId', IdPipe) id: number,
+  ) {
+    return this.users.sendPasswordLink(companyId, id, UserRole.COMPANY_ADMIN);
   }
 }

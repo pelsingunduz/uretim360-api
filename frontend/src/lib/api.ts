@@ -1,10 +1,22 @@
-// Sunucuyla konuşmanın ortak noktası. Token bu sekmenin sessionStorage alanında tutulur.
-// Ekranlar doğrudan fetch yazmak yerine aşağıdaki api yardımcısını kullanır.
-const TOKEN_KEY = 'uretim360.session';
-export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
-export function setToken(token: string | null) {
-  if (token) sessionStorage.setItem(TOKEN_KEY, token);
-  else sessionStorage.removeItem(TOKEN_KEY);
+// Sunucuyla konuşmanın ortak noktası. Ekranlar doğrudan fetch yazmak yerine api yardımcısını kullanır.
+// Token normalde yalnızca bu sekmede (sessionStorage) tutulur; "Bu cihazda oturumum açık kalsın"
+// seçilirse localStorage'a yazılır ve tarayıcı kapanıp açılınca / yeni sekmede de geçerli olur.
+export const TOKEN_KEY = 'uretim360.session';
+function storage(kind: 'session' | 'local'): Storage | null {
+  try {
+    return kind === 'session' ? sessionStorage : localStorage;
+  } catch {
+    return null;
+  }
+}
+export const getToken = () =>
+  storage('session')?.getItem(TOKEN_KEY) ??
+  storage('local')?.getItem(TOKEN_KEY) ??
+  null;
+export function setToken(token: string | null, persist = false) {
+  storage('session')?.removeItem(TOKEN_KEY);
+  storage('local')?.removeItem(TOKEN_KEY);
+  if (token) storage(persist ? 'local' : 'session')?.setItem(TOKEN_KEY, token);
 }
 export class ApiError extends Error {
   status: number;

@@ -18,6 +18,7 @@ export default function AuthPage() {
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [token, setResetToken] = useState(initialToken);
+  const [remember, setRemember] = useState(false);
   function changeMode(next: typeof mode) {
     if (next === 'login') history.replaceState(null, '', location.pathname);
     setMode(next);
@@ -30,7 +31,7 @@ export default function AuthPage() {
     event.preventDefault();
     await action.run(async () => {
       if (mode === 'login')
-        await auth.login(email.trim().toLowerCase(), password);
+        await auth.login(email.trim().toLowerCase(), password, remember);
       else if (mode === 'forgot') {
         const result = await api<{ message: string }>('/auth/forgot-password', {
           method: 'POST',
@@ -120,6 +121,19 @@ export default function AuthPage() {
               value={repeat}
               onChange={(e) => setRepeat(e.target.value)}
             />
+          )}
+          {mode === 'login' && (
+            <label className="check remember">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+              />{' '}
+              <span>
+                Bu cihazda oturumum açık kalsın
+                <small>Ortak kullanılan cihazlarda işaretlemeyin.</small>
+              </span>
+            </label>
           )}
           <button type="submit">
             {action.busy

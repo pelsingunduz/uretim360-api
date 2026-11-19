@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -14,6 +16,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -30,7 +33,12 @@ import {
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateProfileDto, UpdateUserDto } from './dto/update-user.dto';
+import {
+  PasswordLinkResponseDto,
+  SetPasswordDto,
+  UpdateProfileDto,
+  UpdateUserDto,
+} from './dto/update-user.dto';
 import {
   UserResponseDto,
   CreatedUserResponseDto,
@@ -104,6 +112,38 @@ export class UsersController {
     @Body() dto: StatusDto,
   ) {
     return this.users.setEmployerStatus(companyId, id, dto.isActive);
+  }
+
+  @Post(':userId/password-link')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Çalışana 24 saat geçerli şifre belirleme bağlantısı e-postası gönder',
+  })
+  @ApiOkResponse({ type: PasswordLinkResponseDto })
+  @ApiNotFoundResponse()
+  @ApiConflictResponse()
+  passwordLink(
+    @CurrentCompanyId() companyId: number,
+    @Param('userId', IdPipe) id: number,
+  ) {
+    return this.users.sendPasswordLink(companyId, id, UserRole.EMPLOYER);
+  }
+
+  @Patch(':userId/password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary:
+      'Çalışana geçici şifre ver; açık oturumları ve bekleyen bağlantıları iptal et',
+  })
+  @ApiNoContentResponse()
+  @ApiNotFoundResponse()
+  async setPassword(
+    @CurrentCompanyId() companyId: number,
+    @Param('userId', IdPipe) id: number,
+    @Body() dto: SetPasswordDto,
+  ): Promise<void> {
+    await this.users.setEmployerPassword(companyId, id, dto.password);
   }
 }
 

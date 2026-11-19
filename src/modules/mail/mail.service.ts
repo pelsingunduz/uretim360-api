@@ -30,6 +30,18 @@ export class MailService {
       text: `Merhaba ${name},\n\n${companyName} için Üretim360 hesabınız oluşturuldu.\nŞifrenizi belirleyip giriş yapmak için bağlantıyı açın:\n${this.passwordUrl(token)}\n\nBağlantı 72 saat geçerlidir ve tek kullanımlıktır. Süresi dolarsa giriş ekranındaki "Şifremi unuttum" bağlantısını kullanabilirsiniz.\nGiriş e-postanız: ${email}`,
     });
   }
+  async sendPasswordLink(
+    email: string,
+    name: string,
+    companyName: string,
+    token: string,
+  ): Promise<void> {
+    await this.send({
+      to: email,
+      subject: `Üretim360 şifre belirleme bağlantısı — ${companyName}`,
+      text: `Merhaba ${name},\n\n${companyName} yöneticiniz Üretim360 hesabınız için şifre belirleme bağlantısı gönderdi.\nYeni şifrenizi belirlemek için bağlantıyı açın:\n${this.passwordUrl(token)}\n\nBağlantı 24 saat geçerlidir ve tek kullanımlıktır. Bu isteği beklemiyorsanız yöneticinize haber verin.\nGiriş e-postanız: ${email}`,
+    });
+  }
   async sendPasswordReset(email: string, token: string): Promise<void> {
     const url = this.passwordUrl(token);
     await this.send({

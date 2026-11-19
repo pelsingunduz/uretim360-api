@@ -35,6 +35,10 @@ export class Session {
   @Column({ name: 'expires_at', type: 'timestamptz' })
   expiresAt: Date;
 
+  // "Bu cihazda oturumum açık kalsın" ile açıldıysa uzun süre kuralı uygulanır.
+  @Column({ type: 'boolean', default: false })
+  persistent: boolean;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }
