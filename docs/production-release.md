@@ -20,6 +20,7 @@
 Bu dosya yerel geliştirme compose dosyasıyla birleştirilmez. İki ortam ayrı volume/proje adlarına sahiptir.
 Sunucuda Git ve Docker Compose hazırlanmalı; 80/443 erişilebilir olmalı.
 Domainin A kaydı sunucu IP'sine yönlenmeli; IPv6 yoksa yanlış AAAA kaydı bulunmamalı.
+Turhost DNS'te hem `@` hem `www` için aynı IP'ye A kaydı açılmalı. Caddy `www.uretim-360.com` için de sertifika alır ve isteği yolu koruyarak kalıcı (301) olarak `https://uretim-360.com` adresine yönlendirir; `www` kaydı yoksa bu sertifika alınamaz.
 `uretim-360.com` için HTTPS sertifikasını Caddy otomatik alır; DNS ve port erişimi olmadan gerçek sertifika doğrulaması yapılamaz.
 
 1. Depoyu sunucuya al, kullanılacak commit'i kaydet.
