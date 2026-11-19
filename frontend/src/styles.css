@@ -1055,3 +1055,92 @@ input[type='radio'] {
     padding-bottom: 96px;
   }
 }
+
+/* ---- Hizalama düzeltmeleri ---- */
+/* Sol menü: simgeler ve yazılar aynı sol çizgiden başlasın (genel button kuralı ortalıyordu). */
+.workspace .workspace-sidebar nav button,
+.workspace .workspace-logout {
+  justify-content: flex-start;
+  text-align: left;
+}
+/* Aynı satırdaki tüm form kutuları aynı yükseklikte olsun (tarih, seçim, adet, not). */
+.field input:not([type='checkbox']):not([type='radio']):not([type='color']),
+.field select {
+  box-sizing: border-box;
+  height: 44px;
+  line-height: 1.2;
+  padding-block: 0;
+}
+.field .quantity-input {
+  font-size: 18px;
+}
+@media (max-width: 760px) {
+  .page-body
+    .field
+    input:not([type='checkbox']):not([type='radio']):not([type='color']),
+  .page-body .field select {
+    height: 48px;
+    min-height: 0;
+  }
+  .page-body .field .quantity-input {
+    font-size: 20px;
+  }
+  /* Alt menü: tüm sekmeler ekrana sığsın, yana kaydırma gerekmesin. */
+  .workspace .workspace-sidebar nav {
+    overflow-x: visible;
+  }
+  .workspace .workspace-sidebar nav button {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .workspace .workspace-sidebar nav .nav-short {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Tablolar telefonda kart: her satır bir kutu, her hücrenin üstünde sütun adı. */
+  .page-body .table-wrap {
+    overflow-x: visible;
+  }
+  .page-body table,
+  .page-body tbody,
+  .page-body tr,
+  .page-body td {
+    display: block;
+    width: 100%;
+  }
+  .page-body thead {
+    display: none;
+  }
+  .page-body tbody tr {
+    border: 1px solid #e6edf6;
+    border-radius: 12px;
+    padding: 6px 12px;
+    margin-bottom: 10px;
+    background: #fff;
+  }
+  .page-body td {
+    border-bottom: 1px solid #f0f3f8;
+    padding: 9px 0;
+    overflow-wrap: break-word;
+  }
+  .page-body tr td:last-child {
+    border-bottom: 0;
+  }
+  .page-body td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: #8394aa;
+  }
+  .page-body td[data-label=''],
+  .page-body td:not([data-label])::before {
+    content: none;
+  }
+}

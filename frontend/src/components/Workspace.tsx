@@ -11,7 +11,7 @@ import {
   Building2,
   Layers,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
 import type { Role } from '../lib/types';
 export type PageName =
@@ -63,6 +63,29 @@ export default function Workspace({
 }) {
   const auth = useAuth();
   const role = auth.user!.role;
+  const body = useRef<HTMLDivElement>(null);
+  // Telefonda tablolar kart olarak gösterilir; her hücrenin üstüne sütun adını
+  // yazabilmek için başlık metni hücrelere data-label olarak kopyalanır.
+  useEffect(() => {
+    const node = body.current;
+    if (!node) return;
+    const label = () =>
+      node.querySelectorAll('table').forEach((table) => {
+        const heads = [...table.querySelectorAll('thead th')].map(
+          (th) => th.textContent?.trim() ?? '',
+        );
+        table.querySelectorAll('tbody tr').forEach((row) =>
+          [...row.children].forEach((cell, i) => {
+            if (heads[i] && cell.getAttribute('data-label') !== heads[i])
+              cell.setAttribute('data-label', heads[i]);
+          }),
+        );
+      });
+    label();
+    const observer = new MutationObserver(label);
+    observer.observe(node, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [page]);
   const allowed = pages.filter(([id]) => allowedPages(role).includes(id));
   const roleLabel = {
     systemadmin: 'Sistem yöneticisi',
@@ -127,7 +150,7 @@ export default function Workspace({
             {auth.user!.name}
           </button>
         </header>
-        <div className="page-body" key={`${auth.user!.id}-${page}`}>
+        <div className="page-body" ref={body} key={`${auth.user!.id}-${page}`}>
           {children}
         </div>
       </main>
