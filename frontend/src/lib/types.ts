@@ -63,6 +63,7 @@ export interface Audit {
   id: number;
   recordId: number;
   actorId: number;
+  actorName: string | null;
   action: 'create' | 'update' | 'delete' | 'undo';
   reason: string;
   beforeState: Production | null;

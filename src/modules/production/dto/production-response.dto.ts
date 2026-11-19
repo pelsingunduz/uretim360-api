@@ -94,6 +94,8 @@ export class ProductionAuditDto {
   @ApiProperty() companyId: number;
   @ApiProperty() recordId: number;
   @ApiProperty() actorId: number;
+  @ApiProperty({ type: String, nullable: true, example: 'Ayşe Yılmaz' })
+  actorName: string | null;
   @ApiProperty({ enum: ProductionAuditAction }) action: ProductionAuditAction;
   @ApiProperty() reason: string;
   @ApiProperty({ type: ProductionStateDto, nullable: true })

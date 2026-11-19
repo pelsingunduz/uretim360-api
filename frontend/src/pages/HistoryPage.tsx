@@ -113,7 +113,9 @@ export default function HistoryPage() {
                         <tr key={row.id}>
                           <td>
                             {timestamp(row.createdAt)}
-                            <small>Kullanıcı #{row.actorId}</small>
+                            <small>
+                              {row.actorName ?? `Kullanıcı #${row.actorId}`}
+                            </small>
                           </td>
                           <td>
                             <span className="badge blue">

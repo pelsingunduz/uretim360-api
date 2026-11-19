@@ -16,8 +16,12 @@ import { api, query } from '../lib/api';
 import { catalogs, choices } from '../lib/catalog';
 import { useAction, useResource } from '../lib/hooks';
 import type { Definition, DefinitionKind, Page } from '../lib/types';
-export default function DefinitionsPage() {
-  const [kind, setKind] = useState<DefinitionKind>('production-lines');
+export default function DefinitionsPage({
+  initialKind = 'production-lines',
+}: {
+  initialKind?: DefinitionKind;
+}) {
+  const [kind, setKind] = useState<DefinitionKind>(initialKind);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const resource = useResource(

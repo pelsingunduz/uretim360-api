@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { Plus, ClipboardList, Package, Users, Layers } from 'lucide-react';
+import {
+  Plus,
+  ClipboardList,
+  Package,
+  Users,
+  Layers,
+  CheckCircle2,
+  Circle,
+} from 'lucide-react';
 import {
   Coverage,
   Field,
@@ -10,9 +18,67 @@ import {
 } from '../components/ui';
 import { api, query } from '../lib/api';
 import { useResource } from '../lib/hooks';
+import { useAuth } from '../lib/auth';
+import { catalogs, choices } from '../lib/catalog';
 import { today, dayOffset, number } from '../lib/dates';
-import type { Daily, GroupReport } from '../lib/types';
-export default function DashboardPage({ onAdd }: { onAdd: () => void }) {
+import type { Daily, DefinitionKind, GroupReport } from '../lib/types';
+// Yeni şirkette üretim girişi için gereken tanımların hangilerinin eksik olduğunu gösterir.
+function SetupChecklist({
+  onSetup,
+}: {
+  onSetup: (kind: DefinitionKind) => void;
+}) {
+  const admin = useAuth().user!.role === 'companyadmin';
+  const setup = useResource(
+    (signal) =>
+      Promise.all(
+        catalogs.map(async (c) => ({
+          ...c,
+          ready: (await choices(c.kind, signal)).length > 0,
+        })),
+      ),
+    [],
+  );
+  const steps = setup.data;
+  if (!steps || steps.every((step) => step.ready)) return null;
+  const next = steps.find((step) => !step.ready)!;
+  return (
+    <Panel title="Üretim girişine başlamak için">
+      <p className="hint">
+        {admin
+          ? 'Üretim kaydı girilebilmesi için her başlıkta en az bir tanım olmalı. Sırayla tamamlayın:'
+          : 'Üretim kaydı girilebilmesi için bazı tanımlar eksik. Şirket yöneticinizden şunları eklemesini isteyin:'}
+      </p>
+      <ol className="setup-steps">
+        {steps.map((step) => (
+          <li key={step.kind} className={step.ready ? 'done' : ''}>
+            {step.ready ? <CheckCircle2 size={19} /> : <Circle size={19} />}
+            <span>{step.title}</span>
+            {admin && !step.ready && (
+              <button type="button" onClick={() => onSetup(step.kind)}>
+                {step.singular} ekle
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+      {admin && (
+        <div className="form-actions">
+          <button className="primary" onClick={() => onSetup(next.kind)}>
+            Sıradaki adım: {next.singular} ekle
+          </button>
+        </div>
+      )}
+    </Panel>
+  );
+}
+export default function DashboardPage({
+  onAdd,
+  onSetup,
+}: {
+  onAdd: () => void;
+  onSetup: (kind: DefinitionKind) => void;
+}) {
   const [date, setDate] = useState(today);
   const resource = useResource(
     async (signal) => {
@@ -49,6 +115,7 @@ export default function DashboardPage({ onAdd }: { onAdd: () => void }) {
           </button>
         }
       />
+      <SetupChecklist onSetup={onSetup} />
       <div className="toolbar">
         <Field
           label="Özet günü"

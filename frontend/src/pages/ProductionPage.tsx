@@ -11,11 +11,11 @@ import {
   Pager,
   Empty,
 } from '../components/ui';
-import { api, query } from '../lib/api';
+import { api, ApiError, query } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useAction, useResource } from '../lib/hooks';
 import { allChoices, catalogs } from '../lib/catalog';
-import { today, timestamp } from '../lib/dates';
+import { today, timestamp, number } from '../lib/dates';
 import type { Mutation, Page, Production } from '../lib/types';
 const referenceFields = [
   'productionLineId',
@@ -83,6 +83,11 @@ export default function ProductionPage() {
   const action = useAction();
   const request = useRef<{ signature: string; id: string } | null>(null);
   const [last, setLast] = useState<Mutation | null>(null);
+  // Aynı gün/bant/işçi/operasyon/saat/ürün için kayıt zaten varsa onu gösteririz.
+  const [duplicate, setDuplicate] = useState<Production | null>(null);
+  // Yeni giriş formunun hata/başarı mesajı formun içinde, düğmenin yanında görünür;
+  // böylece telefonda sayfanın tepesine kaydırmadan fark edilir.
+  const [formNotice, setFormNotice] = useState(false);
   const [dialog, setDialog] = useState<{
     mode: 'edit' | 'delete' | 'detail';
     record: Production;
@@ -167,8 +172,24 @@ export default function ProductionPage() {
     );
   }
   // Form gönderilince sayfayı yenilemek yerine API’ye isteği biz gönderiyoruz.
+  // Sunucu "aktif kayıt var" diye reddettiğinde o kaydı bulup kullanıcıya gösterir.
+  async function findDuplicate(values: Record<string, string>) {
+    const result = await api<Page<Production>>(
+      '/company/production-records' +
+        query({
+          dateFrom: values.productionDate,
+          dateTo: values.productionDate,
+          ...Object.fromEntries(referenceFields.map((k) => [k, values[k]])),
+          page: 1,
+          limit: 1,
+        }),
+    );
+    return result.items[0] ?? null;
+  }
   async function create(event: FormEvent) {
     event.preventDefault();
+    setFormNotice(true);
+    setDuplicate(null);
     await action.run(async () => {
       const data = body(draft);
       // Yanıt ağda kaybolursa aynı içerik için aynı requestId tekrar kullanılır.
@@ -176,10 +197,22 @@ export default function ProductionPage() {
       const signature = JSON.stringify(data);
       if (!request.current || request.current.signature !== signature)
         request.current = { signature, id: crypto.randomUUID() };
-      const result = await api<Mutation>('/company/production-records', {
-        method: 'POST',
-        body: { ...data, requestId: request.current.id },
-      });
+      let result: Mutation;
+      try {
+        result = await api<Mutation>('/company/production-records', {
+          method: 'POST',
+          body: { ...data, requestId: request.current.id },
+        });
+      } catch (error) {
+        const existing =
+          error instanceof ApiError && error.status === 409
+            ? await findDuplicate(draft).catch(() => null)
+            : null;
+        if (!existing) throw error;
+        request.current = null;
+        setDuplicate(existing);
+        return;
+      }
       request.current = null;
       setDraft({ ...draft, quantity: '', note: '' });
       setLast(result);
@@ -196,6 +229,7 @@ export default function ProductionPage() {
   }
   function open(mode: NonNullable<typeof dialog>['mode'], record: Production) {
     action.setError('');
+    setFormNotice(false);
     setDialog({ mode, record });
     setEdit(recordDraft(record));
   }
@@ -219,6 +253,7 @@ export default function ProductionPage() {
       );
       setLast(result);
       setDialog(null);
+      setDuplicate(null);
       action.setMessage('Değişiklik kaydedildi.');
       resource.reload();
     });
@@ -239,6 +274,7 @@ export default function ProductionPage() {
   async function undo(event: FormEvent) {
     event.preventDefault();
     if (!last) return;
+    setFormNotice(false);
     await action.run(async () => {
       await api(`/company/production-history/${last.auditId}/undo`, {
         method: 'POST',
@@ -256,10 +292,12 @@ export default function ProductionPage() {
         title="Üretim Kaydı"
         subtitle="Gün, bant, işçi, operasyon, saat ve ürün bazında üretimi kaydedin."
       />
-      <Notice
-        error={!dialog && !undoing ? action.error : ''}
-        message={action.message}
-      />
+      {!formNotice && (
+        <Notice
+          error={!dialog && !undoing ? action.error : ''}
+          message={action.message}
+        />
+      )}
       <Panel title="Yeni üretim girişi">
         <Resource {...references}>
           {references.data && (
@@ -268,20 +306,58 @@ export default function ProductionPage() {
                 (c) => !references.data![c.kind].some((r) => r.isActive),
               ) && (
                 <div className="notice warning">
-                  Üretim girişi için tüm tanım türlerinde en az bir aktif
-                  seçenek gerekir. Eksik tanımları şirket yöneticinizden
-                  isteyin.
+                  Üretim girişi için her başlıkta (
+                  {catalogs
+                    .filter(
+                      (c) => !references.data![c.kind].some((r) => r.isActive),
+                    )
+                    .map((c) => c.singular.toLocaleLowerCase('tr-TR'))
+                    .join(', ')}
+                  ) en az bir tanım gerekir.{' '}
+                  {admin
+                    ? 'Eksikleri Üretim Tanımları sayfasından ekleyebilirsiniz.'
+                    : 'Eksik tanımları şirket yöneticinizden isteyin.'}
                 </div>
               )}
               <form onSubmit={(e) => void create(e)}>
                 <fieldset disabled={action.busy}>
                   <div className="form-grid production-fields">
-                    {fields(draft, setDraft)}
+                    {fields(draft, (values) => {
+                      setDraft(values);
+                      setDuplicate(null);
+                    })}
                   </div>
+                  {duplicate && (
+                    <div className="notice warning duplicate" role="alert">
+                      <strong>Bu kayıt zaten girilmiş.</strong>{' '}
+                      {duplicate.definitionSnapshot.worker.name} ·{' '}
+                      {duplicate.definitionSnapshot.operation.name} ·{' '}
+                      {duplicate.definitionSnapshot.timeSlot.name} ·{' '}
+                      {duplicate.definitionSnapshot.product.name} için kayıtlı
+                      adet: <strong>{number(duplicate.quantity)}</strong>.{' '}
+                      {admin
+                        ? 'Adedi değiştirmek için mevcut kaydı düzeltin.'
+                        : 'Adedi değiştirmek gerekiyorsa şirket yöneticinize haber verin.'}
+                      {admin && (
+                        <div className="form-actions">
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={() => open('edit', duplicate)}
+                          >
+                            Mevcut kaydı düzelt
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {formNotice && !dialog && !undoing && (
+                    <Notice error={action.error} message={action.message} />
+                  )}
                   <div className="form-actions">
                     <small className="hint">
-                      Aynı üretim kombinasyonuna ikinci kayıt eklenemez;
-                      düzeltmeyi şirket yöneticisi yapar.
+                      Aynı gün, bant, işçi, operasyon, saat ve ürün için tek
+                      kayıt tutulur.
                     </small>
                     <button
                       className="primary"

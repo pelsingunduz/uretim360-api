@@ -12,6 +12,7 @@ import HistoryPage from './pages/HistoryPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ProfilePage from './pages/ProfilePage';
 import { Notice } from './components/ui';
+import type { DefinitionKind } from './lib/types';
 // Oturum açıldıktan sonra seçili sayfayı göster. useState, ekranın hatırladığı bilgiyi tutar.
 // Burada sayfa seçimi state ile yapılır; ayrı bir router kütüphanesi kullanılmıyor.
 function SessionApp() {
@@ -20,8 +21,14 @@ function SessionApp() {
     user!.role === 'systemadmin' ? 'companies' : 'home',
   );
   const admin = user!.role === 'companyadmin';
+  // Ana sayfadaki başlangıç listesinden gelinirse Tanımlar sayfası ilgili sekmeyle açılır.
+  const [setupKind, setSetupKind] = useState<DefinitionKind>();
+  const changePage = (next: PageName) => {
+    setSetupKind(undefined);
+    setPage(next);
+  };
   return (
-    <Workspace page={page} onPage={setPage}>
+    <Workspace page={page} onPage={changePage}>
       {user!.role === 'systemadmin' ? (
         page === 'profile' ? (
           <ProfilePage />
@@ -29,11 +36,17 @@ function SessionApp() {
           <CompaniesPage />
         )
       ) : page === 'home' ? (
-        <DashboardPage onAdd={() => setPage('production')} />
+        <DashboardPage
+          onAdd={() => changePage('production')}
+          onSetup={(kind) => {
+            setSetupKind(kind);
+            setPage('definitions');
+          }}
+        />
       ) : page === 'production' ? (
         <ProductionPage />
       ) : page === 'definitions' && admin ? (
-        <DefinitionsPage />
+        <DefinitionsPage key={setupKind} initialKind={setupKind} />
       ) : page === 'users' && admin ? (
         <UsersPage />
       ) : page === 'history' && admin ? (

@@ -44,18 +44,14 @@ export default function AuthLayout({
             <h2>
               {register ? (
                 <>
-                  Atölyenizi
-                  <br />
-                  dijital ortamda
-                  <br />
+                  Atölyenizi <br />
+                  dijital ortamda <br />
                   yönetmeye başlayın.
                 </>
               ) : (
                 <>
-                  Üretiminizin
-                  <br />
-                  her adımı
-                  <br />
+                  Üretiminizin <br />
+                  her adımı <br />
                   kontrolünüzde.
                 </>
               )}
