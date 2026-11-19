@@ -39,6 +39,33 @@ Seed mevcut systemadmin'i değiştirmez. Yeni şifre en az 12 karakter olmalı; 
 6. Domain üzerinden giriş, şirket/yönetici oluşturma, üretim girişi, rapor ve gerçek posta kutusuna şifre yenileme e-postası kontrol edilmeli. Bildirim worker'ı SMTP ile doğrulanmalı.
 7. Geri dönüş için önceki commit ve yedek konumunu kaydet. Kod geri alınırken önceki kodun yeni şemayla uyumluluğunu kontrol et. Körlemesine `migration:revert` çalıştırma. DB geri dönüşü gerekiyorsa uygulama yazmalarını durdur, yedeği ayrı DB'de doğrula ve kontrollü DB değişimi yap; yedekten sonraki değişiklikler ayrıca ele alınmalı.
 
+## Paylaşılan sunucu: mevcut nginx ile (PROXY=host-nginx)
+
+Sunucuda 80/443 portlarını başka siteler için zaten bir nginx kullanıyorsa Caddy bu portları alamaz ve nginx durdurulmamalıdır. Bu durumda Üretim360 Docker içinde çalışır, web arayüzü yalnızca sunucunun içinden erişilebilen `127.0.0.1:8080` portuna açılır, alan adını ve HTTPS'i sunucunun nginx'i karşılar. İstek yolu: istemci → sunucu nginx → web nginx → API (iki vekil; `TRUST_PROXY_HOPS=2` aynı kalır).
+
+1. `.env.production` içine `PROXY=host-nginx` yaz. 8080 doluysa (`ss -tlnp | grep ':8080 '`) `WEB_PORT` değerini ve `deploy/nginx/uretim-360.com.conf` içindeki `upstream` portunu birlikte değiştir.
+2. Güvenlik duvarını (ufw) diğer sitelerin ihtiyaçlarını bilmeden açma.
+3. `bash scripts/ops/deploy.sh` çalıştır. Betik bu modda Caddy'yi başlatmaz. Kontrol: `curl -sI http://127.0.0.1:8080/ | head -1` → `HTTP/1.1 200 OK`.
+4. Site dosyasını kur ve nginx ayarını sına; `nginx -t` hata verirse yeniden yükleme yapma, diğer siteler etkilenir:
+
+```bash
+cp deploy/nginx/uretim-360.com.conf /etc/nginx/sites-available/uretim-360.com
+ln -s /etc/nginx/sites-available/uretim-360.com /etc/nginx/sites-enabled/uretim-360.com
+nginx -t && systemctl reload nginx
+```
+
+5. DNS A kayıtları (`@` ve `www`) sunucuya yönlendikten sonra sertifikayı al. certbot yoksa `apt install -y certbot python3-certbot-nginx` ile kur:
+
+```bash
+certbot --nginx -d uretim-360.com -d www.uretim-360.com --redirect
+```
+
+certbot yalnızca bu site dosyasına HTTPS satırlarını ekler ve sertifikayı kendisi yeniler (`systemctl list-timers | grep certbot`). Diğer sitelerin dosyalarına dokunulmaz.
+
+6. Kontrol: `https://uretim-360.com` açılmalı, `https://www.uretim-360.com` adresi `https://uretim-360.com` adresine yönlenmeli.
+
+Not: 4 GB bellek diğer uygulamalarla paylaşılır; sunucunun yeniden başlatılması tüm siteleri birlikte etkiler. Yedekler bu modda da aynı `backup.sh` ile alınır.
+
 ## Yedek ve geri yükleme
 
 ```bash

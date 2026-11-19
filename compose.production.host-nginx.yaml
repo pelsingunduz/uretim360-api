@@ -1,0 +1,12 @@
+# Sunucuda 80/443 portlarını zaten bir nginx kullanıyorsa (başka siteler varsa) bu dosya
+# compose.production.yaml'ın üzerine eklenir:
+# - Caddy (edge) çalışmaz; HTTPS'i ve alan adını sunucunun kendi nginx'i karşılar.
+# - Web arayüzü yalnızca sunucunun içinden erişilebilen bir porta açılır (varsayılan 8080).
+# İstek yolu: istemci → sunucu nginx → web (nginx) → api. Yine iki vekil var; TRUST_PROXY_HOPS=2 doğru.
+# Kullanım: .env.production içine PROXY=host-nginx yazın; deploy.sh bu dosyayı kendisi ekler.
+services:
+  edge:
+    profiles: ["caddy"]
+  web:
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
