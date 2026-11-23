@@ -26,7 +26,7 @@ trap 'rm -rf "$work"' EXIT
 
 # Sunucu, bu anahtar için tanımlı tek komutu çalıştırır ve tar akışı gönderir.
 if ! ssh -T -p "$port" -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
-  -o ServerAliveInterval=15 "${ssh_extra[@]}" "$server" yedek >"$work/yedek.tar" 2>"$work/ssh.err"; then
+  -o ServerAliveInterval=15 ${ssh_extra[@]+"${ssh_extra[@]}"} "$server" yedek >"$work/yedek.tar" 2>"$work/ssh.err"; then
   notify "Sunucudan yedek çekilemedi. İnternet bağlantısını kontrol edin; sorun sürerse günlüğe bakın: ~/Library/Logs/uretim360-yedek.log"
   sed 's/^/  ssh: /' "$work/ssh.err"
   exit 1
