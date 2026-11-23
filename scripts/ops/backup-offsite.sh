@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Gece yedeği: veritabanı yedeğini alır, age ile şifreler, sunucu dışına kopyalar, eskileri temizler.
+# Gece yedeği: veritabanı yedeğini alır, age ile şifreler, (isteğe bağlı) sunucu dışına gönderir,
+# eskileri temizler. Şifreli kopyalar backups/encrypted klasöründe durur; Mac'teki günlük görev
+# bunları salt-okunur anahtarla çeker (bkz. scripts/ops/mac-pull-backups.sh).
 # Ayarlar .env.backup dosyasından okunur (örnek: .env.backup.example). Cron ile her gece çalışır.
 # Şifre çözme anahtarı sunucuda DURMAZ; sunucu ele geçirilse bile eski yedekler okunamaz.
 set -euo pipefail
@@ -12,7 +14,6 @@ set -a
 . "$config"
 set +a
 : "${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT (age1... ile başlayan açık anahtar) gerekli}"
-: "${BACKUP_REMOTE:?BACKUP_REMOTE (kullanici@sunucu:klasor) gerekli}"
 keep_days="${BACKUP_KEEP_DAYS:-30}"
 plain_keep_days="${BACKUP_PLAIN_KEEP_DAYS:-3}"
 ssh_port="${BACKUP_SSH_PORT:-23}"
@@ -42,15 +43,19 @@ mv "$target.partial" "$target"
 find "$backup_dir" -maxdepth 1 -name 'uretim360-*.dump' -mtime +"$plain_keep_days" -delete
 find "$encrypted_dir" -maxdepth 1 -name 'uretim360-*.dump.age' -mtime +"$keep_days" -delete
 
-# 4) Sunucu dışına kopyala. Uzak klasör, şifreli klasörün aynısı olur (eskiler orada da silinir).
+# 4) Sunucu dışına gönder (isteğe bağlı). Uzak klasör, şifreli klasörün aynısı olur.
+# BACKUP_REMOTE boşsa gönderilmez; Mac'teki görev (scripts/ops/mac-pull-backups.sh) çeker.
 # BACKUP_REMOTE ':' içermiyorsa yerel bir klasör kabul edilir (deneme için).
-if [[ "$BACKUP_REMOTE" == *:* ]]; then
+remote="${BACKUP_REMOTE:-}"
+if [[ -z "$remote" ]]; then
+  : # Gönderme yok.
+elif [[ "$remote" == *:* ]]; then
   rsync -a --delete --partial-dir=.rsync-partial \
     -e "ssh -p $ssh_port -o BatchMode=yes -o StrictHostKeyChecking=accept-new" \
-    "$encrypted_dir/" "$BACKUP_REMOTE/"
+    "$encrypted_dir/" "$remote/"
 else
-  mkdir -p "$BACKUP_REMOTE"
-  rsync -a --delete "$encrypted_dir/" "$BACKUP_REMOTE/"
+  mkdir -p "$remote"
+  rsync -a --delete "$encrypted_dir/" "$remote/"
 fi
 
 ping ""
