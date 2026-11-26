@@ -18,6 +18,7 @@ import HistoryPage from './pages/HistoryPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ProfilePage from './pages/ProfilePage';
 import KvkkPage from './pages/KvkkPage';
+import LandingPage from './pages/LandingPage';
 import { Notice } from './components/ui';
 import type { DefinitionKind, Role } from './lib/types';
 // Oturum açıldıktan sonra seçili sayfayı göster. useState, ekranın hatırladığı bilgiyi tutar.
@@ -135,7 +136,10 @@ function Root() {
         <button onClick={() => auth.clear()}>Girişe dön</button>
       </div>
     );
-  return auth.user ? <SessionApp key={auth.user.id} /> : <AuthPage />;
+  if (auth.user) return <SessionApp key={auth.user.id} />;
+  // Giriş yapılmamış: ana adres tanıtım sayfasıdır; #/kayit kayıt, diğerleri giriş formu.
+  if (['', '#', '#/'].includes(location.hash)) return <LandingPage />;
+  return <AuthPage key={location.hash === '#/kayit' ? 'kayit' : 'giris'} />;
 }
 // AuthProvider, giriş yapan kullanıcı bilgisini alt bileşenlerin ortak kullanmasını sağlar.
 export default function App() {

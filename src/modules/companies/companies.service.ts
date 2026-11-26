@@ -1,33 +1,60 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { UserRole } from '../users/enums/user-role.enum';
-import { ListQueryDto } from '../../common/dto/list-query.dto';
+import { MailService } from '../mail/mail.service';
 import { PasswordReset } from '../auth/entities/password-reset.entity';
 import { Session } from '../auth/entities/session.entity';
 import { User } from '../users/entities/user.entity';
 import { Company } from './entities/company.entity';
 import { CompanyResponseDto } from './dto/company-response.dto';
-function companyResponse(company: Company): CompanyResponseDto {
-  return { id: company.id, name: company.name, isActive: company.isActive };
+import {
+  CompaniesListQueryDto,
+  CompanySubscriptionDto,
+} from './dto/company-subscription.dto';
+import {
+  ApprovalStatus,
+  endOfIstanbulDay,
+  SubscriptionPlan,
+  TRIAL_DAYS,
+} from './enums/subscription.enum';
+export function companyResponse(company: Company): CompanyResponseDto {
+  return {
+    id: company.id,
+    name: company.name,
+    isActive: company.isActive,
+    approvalStatus: company.approvalStatus,
+    plan: company.plan,
+    subscriptionEndsAt: company.subscriptionEndsAt?.toISOString() ?? null,
+    phone: company.phone,
+    createdAt: company.createdAt.toISOString(),
+  };
 }
 @Injectable()
 export class CompaniesService {
+  private readonly logger = new Logger(CompaniesService.name);
   constructor(
     private readonly db: DataSource,
     @InjectRepository(Company) private readonly companies: Repository<Company>,
+    private readonly mail: MailService,
   ) {}
   async create(name: string) {
     return companyResponse(
       await this.companies.save(this.companies.create({ name })),
     );
   }
-  async list(query: ListQueryDto) {
+  async list(query: CompaniesListQueryDto) {
     const builder = this.companies.createQueryBuilder('company');
+    if (query.approvalStatus)
+      builder.andWhere('company.approvalStatus = :approval', {
+        approval: query.approvalStatus,
+      });
     if (query.isActive !== undefined)
       builder.andWhere('company.isActive = :active', {
         active: query.isActive,
@@ -112,6 +139,11 @@ export class CompaniesService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!company) throw new NotFoundException('Şirket bulunamadı.');
+      // Onay bekleyen ya da reddedilen başvuru "Aktifleştir" ile açılamaz; önce onaylanmalı.
+      if (isActive && company.approvalStatus !== ApprovalStatus.APPROVED)
+        throw new ConflictException(
+          'Bu şirket başvurusu henüz onaylanmadı. Önce başvuruyu onaylayın.',
+        );
       company.isActive = isActive;
       if (!isActive) {
         const users = await manager
@@ -124,5 +156,102 @@ export class CompaniesService {
       }
       return companyResponse(await companies.save(company));
     });
+  }
+
+  // Kendi kendine kayıt olan şirketi onaylar: şirket açılır, deneme süresi başlar,
+  // şirket yöneticisine e-posta gider.
+  async approve(id: number, trialDays = TRIAL_DAYS) {
+    const result = await this.db.transaction(async (manager) => {
+      const companies = manager.getRepository(Company);
+      const company = await companies.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!company) throw new NotFoundException('Şirket bulunamadı.');
+      if (company.approvalStatus !== ApprovalStatus.PENDING)
+        throw new ConflictException('Bu başvuru zaten sonuçlandırılmış.');
+      const now = new Date();
+      company.approvalStatus = ApprovalStatus.APPROVED;
+      company.isActive = true;
+      company.approvedAt = now;
+      company.plan = SubscriptionPlan.TRIAL;
+      company.subscriptionEndsAt = new Date(
+        now.getTime() + trialDays * 24 * 60 * 60 * 1000,
+      );
+      const saved = await companies.save(company);
+      const admins = await manager.getRepository(User).find({
+        where: { companyId: id, role: UserRole.COMPANY_ADMIN, isActive: true },
+      });
+      return { saved, admins };
+    });
+    for (const admin of result.admins)
+      await this.mailSafely(() =>
+        this.mail.sendSignupApproved(
+          admin.email,
+          admin.name,
+          result.saved.name,
+          result.saved.subscriptionEndsAt!,
+        ),
+      );
+    return companyResponse(result.saved);
+  }
+
+  async reject(id: number, reason?: string) {
+    const result = await this.db.transaction(async (manager) => {
+      const companies = manager.getRepository(Company);
+      const company = await companies.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!company) throw new NotFoundException('Şirket bulunamadı.');
+      if (company.approvalStatus !== ApprovalStatus.PENDING)
+        throw new ConflictException('Bu başvuru zaten sonuçlandırılmış.');
+      company.approvalStatus = ApprovalStatus.REJECTED;
+      company.isActive = false;
+      const saved = await companies.save(company);
+      const admins = await manager.getRepository(User).find({
+        where: { companyId: id, role: UserRole.COMPANY_ADMIN },
+      });
+      return { saved, admins };
+    });
+    for (const admin of result.admins)
+      await this.mailSafely(() =>
+        this.mail.sendSignupRejected(
+          admin.email,
+          admin.name,
+          result.saved.name,
+          reason || undefined,
+        ),
+      );
+    return companyResponse(result.saved);
+  }
+
+  // Ödeme elle takip edilir: sistem yöneticisi planı ve son günü girer.
+  async setSubscription(id: number, dto: CompanySubscriptionDto) {
+    return this.db.transaction(async (manager) => {
+      const companies = manager.getRepository(Company);
+      const company = await companies.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!company) throw new NotFoundException('Şirket bulunamadı.');
+      company.plan = dto.plan;
+      company.subscriptionEndsAt =
+        dto.plan === SubscriptionPlan.UNLIMITED || !dto.endsOn
+          ? null
+          : endOfIstanbulDay(dto.endsOn);
+      return companyResponse(await companies.save(company));
+    });
+  }
+
+  // E-posta gönderilemezse işlem geri alınmaz; hata kaydedilir.
+  private async mailSafely(send: () => Promise<void>) {
+    try {
+      await send();
+    } catch {
+      this.logger.error(
+        'Şirket bildirim e-postası gönderilemedi. SMTP ayarlarını kontrol edin.',
+      );
+    }
   }
 }

@@ -2,6 +2,8 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -14,6 +16,7 @@ import { ROLES_KEY } from '../decorators/roles.decorator';
 import { COMPANY_SCOPED_KEY } from '../decorators/company-scoped.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { Session } from '../entities/session.entity';
+import { subscriptionExpired } from '../../companies/enums/subscription.enum';
 import { extendedExpiry } from '../session-policy';
 import type { AuthenticatedRequest } from '../types/authenticated-request';
 
@@ -87,6 +90,16 @@ export class AuthGuard implements CanActivate {
     ) {
       if (!user.companyId || user.role === UserRole.SYSTEM_ADMIN) {
         throw new ForbiddenException('Bu işlem şirket hesabı gerektirir.');
+      }
+      // Aboneliği biten şirket kayıtlarını görebilir ama değiştiremez (salt-okunur).
+      if (
+        !['GET', 'HEAD', 'OPTIONS'].includes(request.method) &&
+        subscriptionExpired(user.company?.subscriptionEndsAt)
+      ) {
+        throw new HttpException(
+          'Aboneliğinizin süresi doldu. Kayıtlarınızı görüntüleyebilirsiniz ama yeni kayıt giremez ve değişiklik yapamazsınız. Yenilemek için bizimle iletişime geçin.',
+          HttpStatus.PAYMENT_REQUIRED,
+        );
       }
       request.companyId = user.companyId;
     }

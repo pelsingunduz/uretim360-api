@@ -11,6 +11,8 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCreatedResponse,
   ApiTooManyRequestsResponse,
   ApiBearerAuth,
   ApiOkResponse,
@@ -29,6 +31,7 @@ import type { AuthenticatedRequest } from './types/authenticated-request';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { LoginResponseDto } from './dto/login-response.dto';
+import { RegisterDto, RegisterResponseDto } from './dto/register.dto';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -55,6 +58,21 @@ export class AuthController {
   @ApiOkResponse({ type: LoginResponseDto })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Public()
+  @Post('register')
+  // Her kayıt denemesi IP başına sayılır (15 dakikada 20); başarılı olanlar iade edilmez.
+  @UseGuards(LoginLimitGuard)
+  @ApiOperation({
+    summary:
+      'Herkese açık kayıt: şirket ve yönetici hesabı oluşturur; sistem yöneticisi onaylayana kadar giriş yapılamaz',
+  })
+  @ApiCreatedResponse({ type: RegisterResponseDto })
+  @ApiConflictResponse({ description: 'Bu e-posta ile hesap zaten var.' })
+  @ApiTooManyRequestsResponse()
+  register(@Body() dto: RegisterDto) {
+    return this.authService.register(dto);
   }
 
   @Get('me')

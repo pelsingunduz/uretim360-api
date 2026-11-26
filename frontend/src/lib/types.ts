@@ -7,10 +7,18 @@ export interface User {
   companyId: number | null;
   isActive?: boolean;
 }
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
+export type SubscriptionPlan = 'trial' | 'monthly' | 'yearly' | 'unlimited';
 export interface Company {
   id: number;
   name: string;
   isActive: boolean;
+  approvalStatus: ApprovalStatus;
+  plan: SubscriptionPlan;
+  // Boşsa süresiz; geçmişteyse şirket salt-okunur.
+  subscriptionEndsAt: string | null;
+  phone: string | null;
+  createdAt: string;
   // Yalnızca sistem yöneticisinin şirket listesinde gelir.
   admins?: { id: number; name: string; email: string; isActive: boolean }[];
 }

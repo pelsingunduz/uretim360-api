@@ -21,7 +21,6 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { ListQueryDto } from '../../common/dto/list-query.dto';
 import { StatusDto } from '../../common/dto/status.dto';
 import { IdPipe } from '../../common/pipes/id.pipe';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -34,6 +33,12 @@ import { CompaniesService } from './companies.service';
 import { CompaniesPageDto } from './dto/companies-page.dto';
 import { CompanyResponseDto } from './dto/company-response.dto';
 import { CreateCompanyDto } from './dto/create-company.dto';
+import {
+  ApproveCompanyDto,
+  CompaniesListQueryDto,
+  CompanySubscriptionDto,
+  RejectCompanyDto,
+} from './dto/company-subscription.dto';
 
 @ApiTags('System companies')
 @ApiBearerAuth()
@@ -57,7 +62,7 @@ export class SystemCompaniesController {
   @Get()
   @ApiOperation({ summary: 'Systemadmin: şirketleri sayfalı listele' })
   @ApiOkResponse({ type: CompaniesPageDto })
-  list(@Query() query: ListQueryDto) {
+  list(@Query() query: CompaniesListQueryDto) {
     return this.companies.list(query);
   }
 
@@ -119,5 +124,50 @@ export class SystemCompaniesController {
     @Param('userId', IdPipe) id: number,
   ) {
     return this.users.sendPasswordLink(companyId, id, UserRole.COMPANY_ADMIN);
+  }
+
+  @Post(':companyId/approve')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Systemadmin: kendi kendine kayıt olan şirketi onayla; deneme süresi başlar, yöneticiye e-posta gider',
+  })
+  @ApiOkResponse({ type: CompanyResponseDto })
+  @ApiNotFoundResponse()
+  @ApiConflictResponse()
+  approve(
+    @Param('companyId', IdPipe) id: number,
+    @Body() dto: ApproveCompanyDto,
+  ) {
+    return this.companies.approve(id, dto.trialDays);
+  }
+
+  @Post(':companyId/reject')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Systemadmin: başvuruyu reddet; başvurana e-posta gider',
+  })
+  @ApiOkResponse({ type: CompanyResponseDto })
+  @ApiNotFoundResponse()
+  @ApiConflictResponse()
+  reject(
+    @Param('companyId', IdPipe) id: number,
+    @Body() dto: RejectCompanyDto,
+  ) {
+    return this.companies.reject(id, dto.reason);
+  }
+
+  @Patch(':companyId/subscription')
+  @ApiOperation({
+    summary:
+      'Systemadmin: abonelik planını ve son gününü ayarla (ödeme elle takip edilir)',
+  })
+  @ApiOkResponse({ type: CompanyResponseDto })
+  @ApiNotFoundResponse()
+  subscription(
+    @Param('companyId', IdPipe) id: number,
+    @Body() dto: CompanySubscriptionDto,
+  ) {
+    return this.companies.setSubscription(id, dto);
   }
 }

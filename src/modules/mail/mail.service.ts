@@ -61,6 +61,57 @@ export class MailService {
       text: `Merhaba ${name},\n\n${companyName} yöneticiniz Üretim360 hesabınız için şifre belirleme bağlantısı gönderdi. Yeni şifrenizi belirlemek için bağlantıyı açın:\n${this.passwordUrl(token)}\n\nBağlantı 24 saat geçerlidir ve yalnızca bir kez kullanılabilir. Bu isteği beklemiyorsanız yöneticinize haber verin.\nGiriş e-postanız: ${email}${this.codeHint(token)}${this.footer()}`,
     });
   }
+  // Kayıt formunu dolduran kişiye: başvuru alındı.
+  async sendSignupReceived(
+    email: string,
+    name: string,
+    companyName: string,
+  ): Promise<void> {
+    await this.send({
+      to: email,
+      subject: 'Üretim360 başvurunuz alındı',
+      text: `Merhaba ${name},\n\n${companyName} için Üretim360 başvurunuzu aldık. Başvurunuz incelendikten sonra size e-postayla haber vereceğiz; onaylanınca kayıt olurken belirlediğiniz e-posta ve şifreyle giriş yapabilirsiniz.\n\nGiriş e-postanız: ${email}${this.footer()}`,
+    });
+  }
+  // Sistem yöneticilerine: yeni başvuru var.
+  async sendSignupNotice(
+    to: string,
+    company: { name: string; phone: string | null },
+    applicant: { name: string; email: string },
+  ): Promise<void> {
+    await this.send({
+      to,
+      subject: `Yeni Üretim360 başvurusu — ${company.name}`,
+      text: `Yeni bir şirket kayıt oldu ve onayınızı bekliyor.\n\nŞirket: ${company.name}\nBaşvuran: ${applicant.name} <${applicant.email}>${company.phone ? `\nTelefon: ${company.phone}` : ''}\n\nOnaylamak veya reddetmek için: ${this.siteUrl()}/#/sirketler${this.footer()}`,
+    });
+  }
+  async sendSignupApproved(
+    email: string,
+    name: string,
+    companyName: string,
+    trialEndsAt: Date,
+  ): Promise<void> {
+    const until = trialEndsAt.toLocaleDateString('tr-TR', {
+      timeZone: 'Europe/Istanbul',
+    });
+    await this.send({
+      to: email,
+      subject: `Üretim360 hesabınız onaylandı — ${companyName}`,
+      text: `Merhaba ${name},\n\n${companyName} için Üretim360 başvurunuz onaylandı. Kayıt olurken belirlediğiniz e-posta ve şifreyle giriş yapabilirsiniz:\n${this.siteUrl()}/#/giris\n\nÜcretsiz deneme süreniz ${until} tarihinde sona erer. İlk adım olarak Üretim Tanımları'ndan bant, işçi, operasyon, saat aralığı ve ürünleri ekleyin; ardından Hesap Yönetimi'nden çalışanlarınıza hesap açabilirsiniz.\n\nGiriş e-postanız: ${email}${this.footer()}`,
+    });
+  }
+  async sendSignupRejected(
+    email: string,
+    name: string,
+    companyName: string,
+    reason?: string,
+  ): Promise<void> {
+    await this.send({
+      to: email,
+      subject: `Üretim360 başvurunuz hakkında — ${companyName}`,
+      text: `Merhaba ${name},\n\n${companyName} için yaptığınız Üretim360 başvurusu şu an için onaylanamadı.${reason ? `\n\nAçıklama: ${reason}` : ''}\n\nSorularınız için ${this.siteUrl()} adresindeki iletişim bilgilerinden bize ulaşabilirsiniz.${this.footer()}`,
+    });
+  }
   async sendPasswordReset(email: string, token: string): Promise<void> {
     const url = this.passwordUrl(token);
     await this.send({

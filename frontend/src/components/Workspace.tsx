@@ -13,7 +13,53 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
-import type { Role } from '../lib/types';
+import type { Company, Role } from '../lib/types';
+import { legal } from '../lib/legal';
+import { planLabels } from '../lib/plans';
+
+// Abonelik bitti ya da 7 gün içinde bitiyorsa uygulamanın üstünde uyarı gösterilir.
+function SubscriptionBanner({
+  company,
+  admin,
+}: {
+  company: Company | null;
+  admin: boolean;
+}) {
+  if (!company?.subscriptionEndsAt) return null;
+  const ends = Date.parse(company.subscriptionEndsAt);
+  const days = Math.ceil((ends - Date.now()) / 86400000);
+  const until = new Date(ends).toLocaleDateString('tr-TR', {
+    timeZone: 'Europe/Istanbul',
+  });
+  const contact = (
+    <a
+      href={`mailto:${legal.email}?subject=${encodeURIComponent(`Üretim360 abonelik — ${company.name}`)}`}
+    >
+      {legal.email}
+    </a>
+  );
+  if (days < 0)
+    return (
+      <div className="notice error subscription-banner" role="alert">
+        {planLabels[company.plan]} süreniz {until} tarihinde doldu.
+        Kayıtlarınızı görebilirsiniz ama yeni kayıt giremez ve değişiklik
+        yapamazsınız.{' '}
+        {admin ? (
+          <>Devam etmek için bize yazın: {contact}</>
+        ) : (
+          'Şirket yöneticinize haber verin.'
+        )}
+      </div>
+    );
+  if (days <= 7 && admin)
+    return (
+      <div className="notice warning subscription-banner" role="status">
+        {planLabels[company.plan]} süreniz {until} tarihinde sona eriyor ({days}{' '}
+        gün). Kesintisiz devam etmek için bize yazın: {contact}
+      </div>
+    );
+  return null;
+}
 export type PageName =
   | 'home'
   | 'production'
@@ -154,6 +200,10 @@ export default function Workspace({
           </button>
         </header>
         <div className="page-body" ref={body} key={`${auth.user!.id}-${page}`}>
+          <SubscriptionBanner
+            company={auth.company}
+            admin={role === 'companyadmin'}
+          />
           {children}
         </div>
       </main>

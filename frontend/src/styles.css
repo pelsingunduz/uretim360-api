@@ -1257,3 +1257,328 @@ button.link-button:hover:not(:disabled) {
     display: none;
   }
 }
+
+/* ---- Tanıtım (landing) sayfası ---- */
+.landing {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #f2f7ff 0, #fff 520px);
+  color: #1f3350;
+}
+.landing-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px max(16px, calc((100% - 1120px) / 2));
+  background: #ffffffe6;
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #e6edf6;
+}
+.landing-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: #11215f;
+  font-size: 20px;
+  letter-spacing: -0.6px;
+}
+.landing-logo .brand-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 26px;
+}
+.landing-logo .brand-bars i {
+  width: 6px;
+  border-radius: 6px;
+}
+.landing-logo .brand-bars i:nth-child(1) {
+  height: 13px;
+}
+.landing-logo .brand-bars i:nth-child(2) {
+  height: 19px;
+}
+.landing-logo .brand-bars i:nth-child(3) {
+  height: 26px;
+}
+.landing-logo strong > span {
+  color: #197aff;
+}
+.landing-header nav {
+  display: flex;
+  gap: 18px;
+  margin-left: 12px;
+}
+.landing-header nav a {
+  color: #48607e;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.landing-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+}
+.landing-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #2779ef, #0d9fc1);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  box-shadow: 0 5px 14px #2275dc25;
+  white-space: nowrap;
+}
+.landing-button.ghost {
+  background: #fff;
+  color: #1f5fbf;
+  border: 1px solid #cfdcf0;
+  box-shadow: none;
+}
+.landing-button.big {
+  padding: 14px 22px;
+  font-size: 16px;
+}
+.landing main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+.landing-hero {
+  text-align: center;
+  padding: 72px 0 40px;
+}
+.landing-eyebrow {
+  color: #1f7ae0;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  margin: 0 0 12px;
+}
+.landing-hero h1 {
+  font-size: clamp(30px, 5vw, 50px);
+  line-height: 1.12;
+  letter-spacing: -1.2px;
+  color: #11215f;
+  margin: 0 auto 18px;
+  max-width: 780px;
+}
+.landing-lead {
+  font-size: 18px;
+  line-height: 1.6;
+  color: #48607e;
+  max-width: 640px;
+  margin: 0 auto 28px;
+}
+.landing-cta {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.landing-small {
+  margin-top: 16px;
+  color: #7a8aa0;
+  font-size: 13px;
+}
+.landing-section {
+  padding: 44px 0;
+}
+.landing-section h2,
+.landing-final h2 {
+  font-size: 28px;
+  letter-spacing: -0.6px;
+  color: #11215f;
+  text-align: center;
+  margin: 0 0 26px;
+}
+.landing-grid {
+  display: grid;
+  gap: 16px;
+}
+.landing-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.landing-card {
+  background: #fff;
+  border: 1px solid #e3eaf4;
+  border-radius: 16px;
+  padding: 22px;
+}
+.landing-card h3 {
+  font-size: 16px;
+  margin: 10px 0 8px;
+  color: #11215f;
+}
+.landing-card p {
+  margin: 0;
+  color: #52677f;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.landing-icon {
+  display: inline-flex;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: #eaf3ff;
+  color: #1f6fd6;
+}
+.landing-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.landing-steps li {
+  position: relative;
+  background: #fff;
+  border: 1px solid #e3eaf4;
+  border-radius: 16px;
+  padding: 22px 22px 22px 22px;
+  color: #1f6fd6;
+}
+.landing-steps h3 {
+  color: #11215f;
+  font-size: 16px;
+  margin: 10px 0 8px;
+}
+.landing-steps p {
+  color: #52677f;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.landing-step-number {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #11215f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.landing-card.plan {
+  display: flex;
+  flex-direction: column;
+}
+.landing-card.plan.highlight {
+  border: 2px solid #2779ef;
+  box-shadow: 0 12px 30px #2275dc1f;
+}
+.plan-price {
+  font-size: 24px !important;
+  font-weight: 800;
+  color: #11215f !important;
+  margin: 4px 0 12px !important;
+}
+.plan-price small {
+  font-size: 13px;
+  font-weight: 600;
+  color: #7a8aa0;
+}
+.landing-card.plan ul {
+  padding-left: 18px;
+  margin: 0 0 18px;
+  color: #52677f;
+  font-size: 14px;
+  line-height: 1.8;
+  flex: 1;
+}
+.landing-faq {
+  max-width: 760px;
+  margin: 0 auto;
+  display: grid;
+  gap: 10px;
+}
+.landing-faq details {
+  background: #fff;
+  border: 1px solid #e3eaf4;
+  border-radius: 12px;
+  padding: 14px 18px;
+}
+.landing-faq summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #11215f;
+}
+.landing-faq p {
+  margin: 10px 0 0;
+  color: #52677f;
+  line-height: 1.6;
+}
+.landing-final {
+  text-align: center;
+  padding: 48px 0 64px;
+}
+.landing-footer {
+  border-top: 1px solid #e6edf6;
+  padding: 26px 16px 36px;
+  text-align: center;
+  color: #7a8aa0;
+  font-size: 13px;
+}
+.landing-footer a {
+  color: #1f5fbf;
+}
+.landing-footer .landing-logo {
+  margin-bottom: 8px;
+}
+@media (max-width: 860px) {
+  .landing-header nav {
+    display: none;
+  }
+  .landing-grid.three,
+  .landing-steps {
+    grid-template-columns: 1fr;
+  }
+  .landing-hero {
+    padding: 44px 0 28px;
+  }
+}
+@media (max-width: 480px) {
+  .landing-actions .landing-button.ghost {
+    display: none;
+  }
+  .landing-cta .landing-button {
+    width: 100%;
+  }
+}
+
+/* Abonelik uyarı şeridi (uygulama içi) */
+.subscription-banner {
+  margin: 0 0 18px;
+}
+.subscription-banner a {
+  color: inherit;
+  font-weight: 700;
+}
+/* Giriş kartındaki bağlantı (a) da düğme biçimindeki bağlantılarla aynı görünsün. */
+.auth-card a.auth-link {
+  display: block;
+  text-align: center;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f5fbf;
+  text-decoration: none;
+}

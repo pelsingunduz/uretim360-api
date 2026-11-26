@@ -36,9 +36,10 @@ export default function KvkkPage() {
         <p>
           Üretim360&rsquo;ı kullanan şirket yöneticileri ve çalışan hesapları
           (&ldquo;kullanıcılar&rdquo;) için, hesap ve kullanım verileri
-          bakımından veri sorumlusu olarak hareket ederiz. Hesaplar yalnızca
-          sistem yöneticisi veya şirket yöneticisi tarafından açılır; uygulamaya
-          kendi kendine kayıt olunamaz.
+          bakımından veri sorumlusu olarak hareket ederiz. Bir şirket, sitedeki
+          kayıt formuyla başvurabilir; başvuru sistem yöneticisi tarafından
+          onaylanmadan hesap kullanılamaz. Çalışan hesaplarını şirket yöneticisi
+          açar.
         </p>
         <p>
           Müşteri şirketlerin uygulamaya girdiği <strong>işçi adları</strong> ve{' '}
@@ -52,7 +53,8 @@ export default function KvkkPage() {
         <h2>3. İşlenen kişisel veriler</h2>
         <ul>
           <li>
-            <strong>Kimlik ve iletişim:</strong> ad soyad, e-posta adresi.
+            <strong>Kimlik ve iletişim:</strong> ad soyad, e-posta adresi; kayıt
+            formunda isteğe bağlı olarak verilen telefon numarası ve şirket adı.
           </li>
           <li>
             <strong>Hesap ve güvenlik:</strong> rol (sistem yöneticisi, şirket
@@ -91,8 +93,9 @@ export default function KvkkPage() {
         <h2>4. İşleme amaçları ve hukuki sebepler</h2>
         <ul>
           <li>
-            Hesabın açılması, girişin sağlanması, üretim kaydı, raporlama ve
-            bildirim hizmetlerinin sunulması &mdash;{' '}
+            Kayıt başvurusunun alınması ve değerlendirilmesi, hesabın açılması,
+            girişin sağlanması, üretim kaydı, raporlama ve bildirim
+            hizmetlerinin sunulması, abonelik süresinin takibi &mdash;{' '}
             <em>
               bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması
               (KVKK md. 5/2-c)
@@ -126,10 +129,10 @@ export default function KvkkPage() {
 
         <h2>5. Toplama yöntemi</h2>
         <p>
-          Kişisel veriler, elektronik ortamda; hesabınızı açan yönetici
-          tarafından, sizin uygulamaya girdiğiniz bilgilerle ve uygulamayı
-          kullanırken sunucu tarafından otomatik olarak oluşturulan kayıtlarla
-          toplanır.
+          Kişisel veriler, elektronik ortamda; sitedeki kayıt formuyla,
+          hesabınızı açan yönetici tarafından, sizin uygulamaya girdiğiniz
+          bilgilerle ve uygulamayı kullanırken sunucu tarafından otomatik olarak
+          oluşturulan kayıtlarla toplanır.
         </p>
 
         <h2>6. Aktarılan taraflar ve yurt dışına aktarım</h2>
