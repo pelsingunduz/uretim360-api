@@ -18,6 +18,25 @@ export class MailService {
     else url.searchParams.set('token', token);
     return url.toString();
   }
+  // Kullanıcının tıklayacağı site adresi (ör. https://uretim-360.com).
+  private siteUrl(): string {
+    const web = this.config.get<string>('WEB_URL');
+    const app = this.config.get<string>('APP_URL') || 'http://localhost:3000';
+    return new URL('/', web || app).toString().replace(/\/$/, '');
+  }
+  // Gönderen adresinin alan adı; Message-ID bu alan adıyla üretilir (spam filtreleri için).
+  private senderDomain(): string {
+    const from = this.config.get<string>('MAIL_FROM') || '';
+    return /@([A-Za-z0-9.-]+)/.exec(from)?.[1] ?? 'uretim360.local';
+  }
+  // Tüm e-postaların sonuna eklenen kısa imza.
+  private footer(): string {
+    return `\n\n—\nÜretim360 · ${this.siteUrl()}\nBu e-posta otomatik olarak gönderilmiştir, lütfen yanıtlamayın.`;
+  }
+  // Bağlantı açılmazsa giriş ekranındaki "Yenileme kodum var" alanına yapıştırılacak kod.
+  private codeHint(token: string): string {
+    return `\nBağlantı açılmazsa giriş ekranında "Şifremi unuttum" → "Yenileme kodum var" yolunu izleyip şu kodu yapıştırabilirsiniz:\n${token}`;
+  }
   async sendInvitation(
     email: string,
     name: string,
@@ -27,7 +46,7 @@ export class MailService {
     await this.send({
       to: email,
       subject: `Üretim360 hesabınız hazır — ${companyName}`,
-      text: `Merhaba ${name},\n\n${companyName} için Üretim360 hesabınız oluşturuldu.\nŞifrenizi belirleyip giriş yapmak için bağlantıyı açın:\n${this.passwordUrl(token)}\n\nBağlantı 72 saat geçerlidir ve tek kullanımlıktır. Süresi dolarsa giriş ekranındaki "Şifremi unuttum" bağlantısını kullanabilirsiniz.\nGiriş e-postanız: ${email}`,
+      text: `Merhaba ${name},\n\n${companyName} için Üretim360 hesabınız oluşturuldu. Şifrenizi belirleyip giriş yapmak için bağlantıyı açın:\n${this.passwordUrl(token)}\n\nBağlantı 72 saat geçerlidir ve yalnızca bir kez kullanılabilir. Süresi dolarsa giriş ekranındaki "Şifremi unuttum" bağlantısıyla yeni bir bağlantı isteyebilirsiniz.\nGiriş e-postanız: ${email}${this.codeHint(token)}${this.footer()}`,
     });
   }
   async sendPasswordLink(
@@ -39,7 +58,7 @@ export class MailService {
     await this.send({
       to: email,
       subject: `Üretim360 şifre belirleme bağlantısı — ${companyName}`,
-      text: `Merhaba ${name},\n\n${companyName} yöneticiniz Üretim360 hesabınız için şifre belirleme bağlantısı gönderdi.\nYeni şifrenizi belirlemek için bağlantıyı açın:\n${this.passwordUrl(token)}\n\nBağlantı 24 saat geçerlidir ve tek kullanımlıktır. Bu isteği beklemiyorsanız yöneticinize haber verin.\nGiriş e-postanız: ${email}`,
+      text: `Merhaba ${name},\n\n${companyName} yöneticiniz Üretim360 hesabınız için şifre belirleme bağlantısı gönderdi. Yeni şifrenizi belirlemek için bağlantıyı açın:\n${this.passwordUrl(token)}\n\nBağlantı 24 saat geçerlidir ve yalnızca bir kez kullanılabilir. Bu isteği beklemiyorsanız yöneticinize haber verin.\nGiriş e-postanız: ${email}${this.codeHint(token)}${this.footer()}`,
     });
   }
   async sendPasswordReset(email: string, token: string): Promise<void> {
@@ -47,7 +66,7 @@ export class MailService {
     await this.send({
       to: email,
       subject: 'Üretim360 şifre yenileme',
-      text: `Şifrenizi yenilemek için bağlantıyı açın:\n${url}\n\nBağlantı 15 dakika geçerlidir ve tek kullanımlıktır.\nSwagger ile denemek için kod:\n${token}\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz.`,
+      text: `Merhaba,\n\nÜretim360 hesabınız için şifre yenileme isteği aldık. Yeni şifrenizi belirlemek için bağlantıyı açın:\n${url}\n\nBağlantı 15 dakika geçerlidir ve yalnızca bir kez kullanılabilir.${this.codeHint(token)}\n\nBu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz; şifreniz değişmez.${this.footer()}`,
     });
   }
   async sendDailyReport(
@@ -55,15 +74,18 @@ export class MailService {
     report: DailyReportResponseDto,
     jobId: number,
   ): Promise<void> {
+    const n = (value: number) => value.toLocaleString('tr-TR');
+    const [year, month, day] = report.date.split('-');
+    const date = year && month && day ? `${day}.${month}.${year}` : report.date;
     const warning =
       report.completionCoverage === 'partial'
-        ? '\nUyarı: Son operasyon bilgisi eksik kayıtlar var; bitmiş ürün hesabı kısmi.\n'
+        ? `\nNot: ${n(report.unclassifiedRecordCount)} kayıtta ürünün "bitmiş sayıldığı işlem" seçilmemiş; bitmiş ürün adedi eksik olabilir (${n(report.unclassifiedOperationQuantity)} işlem hesaba katılamadı).\n`
         : '';
     await this.send({
       to: email,
-      messageId: `<uretim360-daily-${jobId}@notifications.uretim360.local>`,
-      subject: `Üretim360 günlük üretim özeti — ${report.date}`,
-      text: `Üretim günü: ${report.date}\nİşlem adedi: ${report.operationQuantity}\nBildirilen bitmiş ürün adedi: ${report.finishedQuantity}\nKayıt sayısı: ${report.recordCount}\nBant: ${report.productionLineCount}\nİşçi: ${report.workerCount}\nOperasyon: ${report.operationCount}\nÜrün: ${report.productCount}\nSınıflandırılamayan kayıt: ${report.unclassifiedRecordCount}\nSınıflandırılamayan işlem adedi: ${report.unclassifiedOperationQuantity}\n${warning}\nBu özet ilk gönderim denemesinde hesaplanmıştır. Daha sonraki düzeltmeler için uygulamadaki güncel raporu inceleyin.`,
+      messageId: `<uretim360-daily-${jobId}@${this.senderDomain()}>`,
+      subject: `Üretim360 günlük üretim özeti — ${date}`,
+      text: `${date} günü üretim özeti\n\nİşlem adedi: ${n(report.operationQuantity)}\nBitmiş ürün adedi: ${n(report.finishedQuantity)}\nKayıt sayısı: ${n(report.recordCount)}\nBant: ${n(report.productionLineCount)} · İşçi: ${n(report.workerCount)} · Operasyon: ${n(report.operationCount)} · Ürün: ${n(report.productCount)}\n${warning}\nBu özet gönderildiği andaki kayıtlara göre hazırlanmıştır. Sonradan yapılan düzeltmeler için uygulamadaki Raporlar sayfasına bakın: ${this.siteUrl()}/#/raporlar${this.footer()}`,
     });
   }
   private async send(message: {
