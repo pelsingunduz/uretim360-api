@@ -1,0 +1,6 @@
+# Arama motorları sitenin tamamını tarayabilir; API adresleri taranmaz.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://uretim-360.com/sitemap.xml

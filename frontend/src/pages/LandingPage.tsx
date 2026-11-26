@@ -146,7 +146,7 @@ export default function LandingPage() {
       <main>
         <section className="landing-hero">
           <p className="landing-eyebrow">
-            Atölyeler için üretim takip uygulaması
+            Atölye ve konfeksiyon üretim takip programı
           </p>
           <h1>Atölyenizin üretimini kâğıttan kurtarın.</h1>
           <p className="landing-lead">
