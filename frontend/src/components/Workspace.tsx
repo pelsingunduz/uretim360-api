@@ -14,7 +14,7 @@ import {
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
 import type { Company, Role } from '../lib/types';
-import { legal } from '../lib/legal';
+import { legal, mailDraft } from '../lib/legal';
 import { planLabels } from '../lib/plans';
 
 // Abonelik bitti ya da 7 gün içinde bitiyorsa uygulamanın üstünde uyarı gösterilir.
@@ -33,7 +33,16 @@ function SubscriptionBanner({
   });
   const contact = (
     <a
-      href={`mailto:${legal.email}?subject=${encodeURIComponent(`Üretim360 abonelik — ${company.name}`)}`}
+      href={mailDraft(`Üretim360 abonelik yenileme — ${company.name}`, [
+        'Merhaba,',
+        '',
+        `${company.name} için Üretim360 aboneliğimi yenilemek istiyorum.`,
+        '',
+        'Tercih ettiğim plan (Aylık / Yıllık): ',
+        'Fatura bilgileri (ad/unvan, vergi no, adres): ',
+        '',
+        'Teşekkürler.',
+      ])}
     >
       {legal.email}
     </a>

@@ -8,3 +8,26 @@ export const legal = {
   site: 'https://uretim-360.com',
   updatedAt: '26.11.2026',
 };
+
+// Tıklanınca kişinin e-posta uygulamasında konusu ve metni hazır bir taslak açan bağlantı.
+// Satır sonları \r\n yazılır; Apple Mail, Outlook ve Gmail hepsi doğru gösterir.
+export function mailDraft(subject: string, lines: string[]): string {
+  const body = lines.join('\r\n');
+  return `mailto:${legal.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+// "Fiyat isteyin" düğmesinin hazır e-posta taslağı.
+export function priceRequestDraft(planName: string): string {
+  return mailDraft(`Üretim360 ${planName} plan fiyat talebi`, [
+    'Merhaba,',
+    '',
+    `Üretim360 ${planName} plan için fiyat bilgisi almak istiyorum.`,
+    '',
+    'Şirket / atölye adı: ',
+    'Yaklaşık çalışan sayısı: ',
+    'Bant sayısı: ',
+    'Telefon: ',
+    '',
+    'Teşekkürler.',
+  ]);
+}

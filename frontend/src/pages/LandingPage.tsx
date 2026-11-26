@@ -9,7 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { MouseEvent } from 'react';
-import { legal } from '../lib/legal';
+import { legal, priceRequestDraft } from '../lib/legal';
 import { plans } from '../lib/plans';
 
 // Giriş yapmamış ziyaretçinin gördüğü tanıtım sayfası (https://uretim-360.com/).
@@ -246,7 +246,7 @@ export default function LandingPage() {
                   href={
                     plan.price || plan.id === 'trial'
                       ? '#/kayit'
-                      : `mailto:${legal.email}?subject=${encodeURIComponent(`Üretim360 ${plan.name} plan`)}`
+                      : priceRequestDraft(plan.name)
                   }
                 >
                   {plan.id === 'trial'
