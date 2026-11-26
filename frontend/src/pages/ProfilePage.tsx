@@ -110,6 +110,10 @@ export default function ProfilePage() {
           </form>
         </Panel>
       </div>
+      <p className="hint legal-link">
+        Kişisel verilerinizin nasıl işlendiği:{' '}
+        <a href="#/kvkk">KVKK Aydınlatma Metni</a>
+      </p>
     </>
   );
 }

@@ -162,6 +162,8 @@ export default function AuthPage() {
       )}
       <p className="auth-note">
         Hesabınız şirket yöneticiniz tarafından oluşturulur.
+        <br />
+        <a href="#/kvkk">KVKK Aydınlatma Metni</a>
       </p>
     </AuthLayout>
   );

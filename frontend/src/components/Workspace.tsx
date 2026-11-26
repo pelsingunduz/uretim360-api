@@ -138,6 +138,9 @@ export default function Workspace({
         <button className="workspace-logout" onClick={() => void auth.logout()}>
           <LogOut size={17} /> Çıkış Yap
         </button>
+        <a className="sidebar-legal" href="#/kvkk">
+          KVKK Aydınlatma Metni
+        </a>
       </aside>
       <main className="workspace-main">
         <header className="workspace-top">

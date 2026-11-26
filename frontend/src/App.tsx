@@ -17,6 +17,7 @@ import ReportsPage from './pages/ReportsPage';
 import HistoryPage from './pages/HistoryPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ProfilePage from './pages/ProfilePage';
+import KvkkPage from './pages/KvkkPage';
 import { Notice } from './components/ui';
 import type { DefinitionKind, Role } from './lib/types';
 // Oturum açıldıktan sonra seçili sayfayı göster. useState, ekranın hatırladığı bilgiyi tutar.
@@ -111,6 +112,8 @@ function Root() {
     window.addEventListener('hashchange', changed);
     return () => window.removeEventListener('hashchange', changed);
   }, []);
+  // KVKK aydınlatma metni herkese açıktır; giriş gerekmez.
+  if (location.hash === '#/kvkk') return <KvkkPage />;
   if (
     /^#reset=[a-f0-9]{64}$/.test(location.hash) ||
     /^[a-f0-9]{64}$/.test(
