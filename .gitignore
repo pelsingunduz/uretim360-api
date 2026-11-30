@@ -63,3 +63,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 .env.backup
 /backups/
 *.dump
+
+# Yalnızca yerelde tutulan kişisel öğrenme notları (GitHub'a gönderilmez)
+docs/yeni-baslayan-rehberi.md
+docs/dosya-haritasi.md
