@@ -1,5 +1,5 @@
 // Tanıtım sayfasındaki abonelik planları. Fiyatları buradan değiştirin.
-// price boşsa (null) "Fiyat için bize yazın" gösterilir.
+// price boşsa (null) "Teklif için tıklayın" gösterilir; tıklanınca teklif isteme e-postası açılır.
 // Ödeme şimdilik elle alınır; sistem yöneticisi Şirket Yönetimi'nden bitiş tarihini girer.
 export interface Plan {
   id: 'trial' | 'monthly' | 'yearly';

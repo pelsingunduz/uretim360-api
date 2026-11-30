@@ -96,8 +96,8 @@ const steps = [
 
 const faqs = [
   {
-    q: 'Bir şey kurmam gerekiyor mu?',
-    a: 'Hayır. Üretim360 tarayıcıda çalışır; telefonda “Ana ekrana ekle” ile uygulama gibi de kullanabilirsiniz.',
+    q: 'Kurulum nasıl olur?',
+    a: 'Herhangi bir program kurmanız gerekmez. Başvurunuz onaylanınca tarayıcıdan giriş yapar, bantlarınızı, işçilerinizi ve ürünlerinizi ekleyip aynı gün kullanmaya başlarsınız. Çalışanlarınız telefonlarında “Ana ekrana ekle” ile Üretim360’ı uygulama gibi açabilir; ilk kurulumda size adım adım yardımcı oluyoruz.',
   },
   {
     q: 'Deneme süresi bitince ne olur?',
@@ -229,7 +229,14 @@ export default function LandingPage() {
               >
                 <h3>{plan.name}</h3>
                 <p className="plan-price">
-                  {plan.price ?? 'Fiyat için bize yazın'}
+                  {plan.price ?? (
+                    <a
+                      className="plan-quote"
+                      href={priceRequestDraft(plan.name)}
+                    >
+                      Teklif için tıklayın
+                    </a>
+                  )}
                   {plan.price && plan.id !== 'trial' ? (
                     <small> / {plan.period}</small>
                   ) : plan.id === 'trial' ? (
@@ -253,7 +260,7 @@ export default function LandingPage() {
                     ? 'Denemeyi başlat'
                     : plan.price
                       ? 'Başvurun'
-                      : 'Fiyat isteyin'}
+                      : 'Teklif isteyin'}
                 </a>
               </article>
             ))}
@@ -261,7 +268,7 @@ export default function LandingPage() {
         </section>
 
         <section className="landing-section" aria-labelledby="sss">
-          <h2 id="sss">Sık sorulanlar</h2>
+          <h2 id="sss">Sık Sorulan Sorular</h2>
           <div className="landing-faq">
             {faqs.map((item) => (
               <details key={item.q}>

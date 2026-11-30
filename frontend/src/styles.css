@@ -1582,3 +1582,11 @@ button.link-button:hover:not(:disabled) {
   color: #1f5fbf;
   text-decoration: none;
 }
+/* Plan kartındaki "Teklif için tıklayın" bağlantısı: başlık gibi görünür, üzerine gelince altı çizilir. */
+.plan-price .plan-quote {
+  color: #1f5fbf;
+  text-decoration: none;
+}
+.plan-price .plan-quote:hover {
+  text-decoration: underline;
+}

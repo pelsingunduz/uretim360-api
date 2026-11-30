@@ -16,12 +16,12 @@ export function mailDraft(subject: string, lines: string[]): string {
   return `mailto:${legal.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-// "Fiyat isteyin" düğmesinin hazır e-posta taslağı.
+// "Teklif isteyin" düğmesinin ve "Teklif için tıklayın" bağlantısının hazır e-posta taslağı.
 export function priceRequestDraft(planName: string): string {
-  return mailDraft(`Üretim360 ${planName} plan fiyat talebi`, [
+  return mailDraft(`Üretim360 ${planName} plan teklif talebi`, [
     'Merhaba,',
     '',
-    `Üretim360 ${planName} plan için fiyat bilgisi almak istiyorum.`,
+    `Üretim360 ${planName} plan için teklif almak istiyorum.`,
     '',
     'Şirket / atölye adı: ',
     'Yaklaşık çalışan sayısı: ',
