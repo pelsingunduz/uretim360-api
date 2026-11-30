@@ -21,6 +21,18 @@ await writeFile(
   html.replace(marker, `<div id="root">${body}</div>`),
 );
 await rm(ssrDir, { recursive: true, force: true });
+
+// Site haritasındaki <lastmod> tarihini güncelle (SITE_LASTMOD=YYYY-MM-DD verildiyse).
+const lastmod = process.env.SITE_LASTMOD ?? '';
+if (/^\d{4}-\d{2}-\d{2}$/.test(lastmod)) {
+  const sitemapPath = resolve(root, 'dist/sitemap.xml');
+  const sitemap = await readFile(sitemapPath, 'utf8');
+  await writeFile(
+    sitemapPath,
+    sitemap.replace(/<lastmod>[^<]*<\/lastmod>/g, `<lastmod>${lastmod}</lastmod>`),
+  );
+  console.log(`Site haritası tarihi: ${lastmod}`);
+}
 console.log(
   `Tanıtım sayfası HTML'e gömüldü (${Math.round(body.length / 1024)} KB).`,
 );

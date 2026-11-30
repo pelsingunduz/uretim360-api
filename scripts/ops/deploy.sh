@@ -8,6 +8,9 @@ if grep -qE '^PROXY=host-nginx[[:space:]]*$' .env.production; then
   compose+=(-f compose.production.host-nginx.yaml)
   public=(web)
 fi
+# Site haritasındaki "son değişiklik" tarihi: tanıtım sayfasını etkileyen dosyaların son commit günü.
+SITE_LASTMOD="$(git log -1 --format=%cs -- frontend/index.html frontend/src/pages/LandingPage.tsx frontend/src/lib/plans.ts frontend/src/lib/legal.ts 2>/dev/null || true)"
+export SITE_LASTMOD
 "${compose[@]}" config --quiet
 "${compose[@]}" build api web
 "${compose[@]}" up -d --wait db

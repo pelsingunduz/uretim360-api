@@ -3,6 +3,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# Site haritasındaki <lastmod>: tanıtım sayfasının son değiştiği gün (deploy.sh verir).
+ARG SITE_LASTMOD=
+ENV SITE_LASTMOD=$SITE_LASTMOD
 RUN npm run build
 FROM nginx:stable-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf

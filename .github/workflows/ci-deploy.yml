@@ -1,0 +1,116 @@
+# Her push ve pull request'te testleri çalıştırır. main dalında testler geçerse
+# canlı sunucuya yayına alır. Kurulum: docs/otomatik-yayin.md
+name: Test ve yayın
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch: # GitHub > Actions > "Run workflow" ile elle yayına alma
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Testler
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: uretim360
+          POSTGRES_USER: uretim360
+          POSTGRES_PASSWORD: ci_only_password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U uretim360 -d uretim360"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: '5432'
+      POSTGRES_DB: uretim360
+      POSTGRES_USER: uretim360
+      POSTGRES_PASSWORD: ci_only_password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - name: API — paketler
+        run: npm ci
+      - name: API — derleme
+        run: npm run build
+      - name: API — lint
+        run: npm run lint
+      - name: API — birim testleri
+        run: npm test
+      - name: API — veritabanı (e2e) testleri
+        run: RUN_DB_TESTS=1 npm run test:e2e -- --runInBand
+      - name: API — migration'lar boş veritabanına uygulanabiliyor
+        run: |
+          node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js
+          node node_modules/typeorm/cli.js schema:log -d dist/database/data-source.js | tee schema.log
+          grep -q "Your schema is up to date" schema.log
+
+      - name: Arayüz — paketler
+        working-directory: frontend
+        run: npm ci
+      - name: Arayüz — derleme (tanıtım sayfası HTML'e gömülür)
+        working-directory: frontend
+        run: npm run build
+      - name: Arayüz — testler
+        working-directory: frontend
+        run: npm test
+
+  deploy:
+    name: Yayına al
+    needs: test
+    # DEPLOY_ENABLED değişkeni "true" yapılana kadar (sunucu ve sırlar hazır olana kadar) yayın adımı atlanır.
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # GitHub > Settings > Environments > production altında isteğe bağlı onay açılabilir.
+    environment:
+      name: production
+      url: https://uretim-360.com
+    # Aynı anda tek yayın; yarıda kesilmez, sıradaki bekler.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Sunucuya yayına alma komutunu gönder
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Sunucudaki anahtar yalnızca /usr/local/sbin/uretim360-deploy komutunu çalıştırabilir;
+          # gönderilen komut metni yok sayılır, yayınlanacak commit olarak kullanılır.
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "root@$DEPLOY_HOST" "$GITHUB_SHA"
+
+      - name: Canlı site sağlık kontrolü
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 10 https://uretim-360.com/api/health/ready; then exit 0; fi
+            sleep 10
+          done
+          echo "Canlı site yanıt vermiyor" >&2
+          exit 1
+
+      - name: Bing ve Yandex'e sayfa değişti bildirimi (IndexNow)
+        continue-on-error: true
+        run: |
+          curl -fsS --max-time 15 -o /dev/null -w "IndexNow: %{http_code}\n" \
+            "https://api.indexnow.org/indexnow?url=https://uretim-360.com/&key=2e105ec36474775524ed96616caa0f31"

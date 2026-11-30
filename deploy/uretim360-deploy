@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# GitHub Actions'ın sunucuda çalıştırabildiği TEK komut (authorized_keys: command=...,restrict).
+# Kurulum: install -m 755 deploy/uretim360-deploy /usr/local/sbin/uretim360-deploy
+# Gönderilen komut metni (SSH_ORIGINAL_COMMAND) yalnızca yayınlanacak commit olarak okunur;
+# başka hiçbir şey çalıştırılamaz. Testleri geçmiş, main dalındaki commit yayına alınır.
+set -euo pipefail
+# Yollar yalnızca yerel deneme için değiştirilebilir (sshd istemci ortamını aktarmaz).
+repo="${U360_REPO:-/root/uretim360-api}"
+log="${U360_DEPLOY_LOG:-/var/log/uretim360-deploy.log}"
+lock="${U360_DEPLOY_LOCK:-/var/lock/uretim360-deploy.lock}"
+exec > >(tee -a "$log") 2>&1
+echo "=== $(date -u +%FT%TZ) yayına alma başladı"
+
+# Aynı anda iki yayın (ya da yayın + elle deploy) çakışmasın.
+exec 9>"$lock"
+flock -w 900 9 || { echo "Başka bir yayın sürüyor; vazgeçildi."; exit 1; }
+
+cd "$repo"
+git fetch -q origin main
+target="${SSH_ORIGINAL_COMMAND:-}"
+if [[ -z "$target" ]]; then
+  target="$(git rev-parse origin/main)"
+elif [[ ! "$target" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "Geçersiz istek: commit kimliği bekleniyordu." >&2
+  exit 2
+fi
+# Yalnızca main dalının geçmişindeki bir commit yayınlanabilir.
+if ! git merge-base --is-ancestor "$target" origin/main; then
+  echo "Commit $target main dalında değil; yayınlanmadı." >&2
+  exit 3
+fi
+git checkout -q main
+git reset -q --hard "$target"
+echo "Yayınlanan commit: $(git log -1 --format='%h %s')"
+bash scripts/ops/deploy.sh
+echo "=== $(date -u +%FT%TZ) yayına alma bitti"

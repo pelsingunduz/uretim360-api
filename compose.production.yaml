@@ -19,7 +19,10 @@ services:
     depends_on: [web]
     logging: *logging
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        SITE_LASTMOD: ${SITE_LASTMOD:-}
     restart: unless-stopped
     depends_on:
       api:
